@@ -21,7 +21,7 @@ Revisado el 2026-12-20. «Verificado» quiere decir que se leyó en la fuente of
 
 | Archivo | Origen | ¿Se puede publicar? |
 |---|---|---|
-| `dosel.jpg` (fondo del login) | Lo agregaste tú (commit `608f747`, 17/10/2026). No tiene metadatos que digan de dónde viene. | **No lo sé: decides tú.** Si es tuya, de un banco con licencia libre o generada, no hay problema; si no, conviene reemplazarla. |
+| `dosel.jpg` (fondo del login) | **Reemplazada el 20/12/2026**, porque la anterior era de origen desconocido. La nueva es un recorte a resolución nativa (10 m, 1600 × 890 px) de la escena Sentinel-2 L2A `S2A_19LDF_20240813_0_L2A`, producto *visual* de [Earth Search / AWS Open Data](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2A_19LDF_20240813_0_L2A), que no pide registro. Esquina suroeste en −12,90°, −69,75°. | **Sí.** Los datos Sentinel de Copernicus son libres y abiertos con atribución; el login la muestra: «Contiene datos Copernicus Sentinel modificados (2024)». La imagen anterior sigue en el historial de git. |
 | `icono-192.png`, `icono-512.png` | Agregados por ti (commit `9305de8`). | Se asume que son tuyos. |
 | `static/vendor/leaflet*/images/` | Íconos de Leaflet y Leaflet.draw. | **Sí**, con las licencias de esas librerías: BSD-2 (Leaflet) y MIT (Leaflet.draw). |
 

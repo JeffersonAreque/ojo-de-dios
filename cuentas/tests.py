@@ -395,6 +395,13 @@ class LimiteDeIntentosTests(TestCase):
         self.assertContains(self.intentar("mala", usuario="no-existe"), "Demasiados intentos")
 
 
+class FondoDelLoginTests(TestCase):
+    def test_el_fondo_del_login_declara_su_fuente(self):
+        # La imagen es Sentinel-2 de Copernicus: su licencia pide atribución visible (docs/IMAGENES-Y-LICENCIAS.md).
+        r = self.client.get(reverse("login"))
+        self.assertContains(r, "Contiene datos Copernicus Sentinel modificados (2024)")
+
+
 class EstaticosYCacheTests(TestCase):
     """N1 y N3: los usuarios siempre reciben la versión vigente del diseño y de sus datos.
 
