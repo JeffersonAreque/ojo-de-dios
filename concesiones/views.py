@@ -1,4 +1,3 @@
-import json
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -6,8 +5,9 @@ from django.db.models import Count, Max, Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
+from alertas.mapa import alertas_geojson
 from alertas.models import Alerta
-from alertas.views import alertas_geojson, alertas_visibles
+from alertas.selectores import alertas_visibles
 from analisis.comparador import preparar_comparacion
 from analisis.models import Analisis
 from cuentas.models import Usuario

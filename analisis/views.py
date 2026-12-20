@@ -2,20 +2,15 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 
-from alertas.views import alertas_visibles
+from alertas.selectores import alertas_visibles
 from cuentas.models import Usuario
 from cuentas.permisos import concesiones_visibles, rol_requerido
 
 from .comparador import preparar_comparacion
 from .forms import AnalisisForm
 from .models import Analisis
+from .selectores import analisis_visibles
 from .servicio import ejecutar_analisis
-
-
-def analisis_visibles(usuario):
-    return Analisis.objects.filter(concesion__in=concesiones_visibles(usuario)).select_related(
-        "concesion", "imagen_antes__vuelo", "imagen_despues__vuelo", "ejecutado_por"
-    )
 
 
 @login_required

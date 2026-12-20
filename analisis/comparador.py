@@ -14,6 +14,7 @@ from django.core.files.storage import default_storage
 from .detector import Limites, recortar
 from .servicio import _leer, _limites, zona_vigilada
 
+CARPETA_RECORTES = "analisis/comparar"
 ANCHO_MAXIMO_PX = 1400
 CONTEXTO = 0.25  # se muestra un 25 % mas alrededor de la zona vigilada
 
@@ -46,6 +47,15 @@ def _guardar(nombre, img):
     return default_storage.url(nombre)
 
 
+def ruta_recorte(analisis_pk, cual):
+    """Ruta en el almacenamiento del recorte "antes" o "despues" de un analisis.
+
+    La usan el comparador (la crea), el reporte PDF (la lee) y la vista de archivos (decide
+    quien puede descargarla): si cambia, cambia en los tres.
+    """
+    return f"{CARPETA_RECORTES}/{analisis_pk}_{cual}.jpg"
+
+
 def preparar_comparacion(analisis, alertas=()):
     """Devuelve lo que necesita la plantilla _comparador.html, o None si no se puede."""
     if analisis is None or analisis.estado != analisis.Estado.COMPLETADO:
@@ -54,8 +64,7 @@ def preparar_comparacion(analisis, alertas=()):
     if caja is None:
         return None
 
-    base = f"analisis/comparar/{analisis.pk}"
-    nombre_antes, nombre_despues = f"{base}_antes.jpg", f"{base}_despues.jpg"
+    nombre_antes, nombre_despues = ruta_recorte(analisis.pk, "antes"), ruta_recorte(analisis.pk, "despues")
 
     if default_storage.exists(nombre_antes) and default_storage.exists(nombre_despues):
         with default_storage.open(nombre_antes) as f:

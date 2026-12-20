@@ -14,13 +14,14 @@ from django.core.files.storage import default_storage
 from django.http import FileResponse, Http404
 from django.views.decorators.http import require_safe
 
+from analisis.comparador import CARPETA_RECORTES
 from analisis.models import Analisis
 from vuelos.models import Imagen
 
 from .permisos import concesiones_visibles
 
 # Recortes que genera analisis/comparador.py: analisis/comparar/<pk>_antes.jpg
-RECORTE_COMPARADOR = re.compile(r"^analisis/comparar/(\d+)_(antes|despues)\.jpg$")
+RECORTE_COMPARADOR = re.compile(rf"^{re.escape(CARPETA_RECORTES)}/(\d+)_(antes|despues)\.jpg$")
 
 
 def concesion_del_archivo(ruta):
@@ -48,7 +49,7 @@ def servir_archivo(request, ruta):
     try:
         archivo = default_storage.open(ruta)
     except FileNotFoundError:
-        raise Http404
+        raise Http404 from None
     respuesta = FileResponse(archivo)
     # Datos de un cliente: que ningun proxy o cache compartida los guarde.
     respuesta["Cache-Control"] = "private, max-age=3600"

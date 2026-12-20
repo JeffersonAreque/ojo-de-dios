@@ -25,7 +25,7 @@ def area_poligono_ha(coords):
     kx = metros_por_grado_lon(lat0)
     pts = [(p[0] * kx, p[1] * METROS_POR_GRADO) for p in coords]
     suma = 0
-    for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1]):
+    for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1], strict=True):
         suma += x1 * y2 - x2 * y1
     return abs(suma) / 2 / 10_000
 
