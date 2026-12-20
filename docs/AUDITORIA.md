@@ -64,8 +64,10 @@ Cada etapa del plan de mejora actualiza esta tabla. Un hallazgo se marca como ce
 | §6 Configuración (`check --deploy`) | ✅ Cerrado | Etapa 2b | 0 advertencias: HSTS, redirección SSL y cookies seguras por defecto fuera de desarrollo; `HTTPS=0` solo a propósito. Se silencia W021 (inscripción HSTS preload, decisión del dueño del dominio) |
 | §6 CI | ✅ Cerrado | Etapa 2b | Pruebas con cobertura mínima del 90 %, `check --deploy`, migraciones, ruff, pip-audit e imagen Docker |
 | M2 Parámetros en píxeles | ✅ Cerrado | Etapa 3a | Escalas en metros y resolución de trabajo de 1 m; `InvarianciaDeEscalaTests` (×1, ×3 y dron dan las mismas zonas) |
-| §4 Robustez del detector | ⚠️ Medida y protegida | Etapa 3a | 11 escenarios en `analisis/test_robustez.py` y `docs/ROBUSTEZ.md`. Nube y temporada seca siguen fallando (`expectedFailure`) hasta la etapa 3b |
-| Resto | Pendiente | Etapas 3b y 4 | — |
+| §4 Robustez del detector | ✅ Cerrado (con límites documentados) | Etapas 3a y 3b | Máscara de nubes, regla de aclarado (temporada seca), exclusión de bordes sin datos y aviso de temporadas distintas. Nube: de 28 zonas falsas a 0; dosel seco: de 449 a 0. Probado con un par real de Sentinel-2 (`docs/ROBUSTEZ.md`). La desalineación de 2 px o más queda fuera de lo garantizado |
+| M3 Lectura incompleta del GeoTIFF | ✅ Cerrado | Etapa 3b | `LecturaGeoTiffTests`: amarre en cualquier píxel, PixelIsPoint, matriz sin rotación; las imágenes rotadas se rechazan. Verificado con GeoTIFF reales escritos por GDAL |
+| M8 El PDF afirmaba "Sentinel-2, 10 m" | ✅ Cerrado | Etapa 3b | La resolución sale de la georreferencia y la fuente, de lo registrado en el vuelo |
+| Resto | Pendiente | Etapa 4 o fuera del plan | — |
 
 **Corrección a M7:** el letrero que consultaba Nominatim solo existía en la pantalla *Nueva concesión*, que usa el analista, no en todos los mapas como decía la primera versión de esta auditoría.
 

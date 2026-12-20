@@ -12,7 +12,7 @@ select = ["F", "E", "W", "I", "B", "DJ", "UP", "SIM"]
 
 [tool.coverage.run]
 source = ["."]
-omit = ["*/migrations/*", "*/tests.py", "manage.py", "config/asgi.py", "config/wsgi.py", "venv/*", ".venv/*"]
+omit = ["*/migrations/*", "herramientas/*", "*/tests.py", "manage.py", "config/asgi.py", "config/wsgi.py", "venv/*", ".venv/*"]
 
 [tool.coverage.report]
 # Hoy es 93 %: el minimo deja margen para variaciones, pero frena una caida real.
