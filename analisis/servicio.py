@@ -1,3 +1,5 @@
+import uuid
+
 import cv2
 import numpy as np
 from django.conf import settings
@@ -64,7 +66,7 @@ def ejecutar_analisis(concesion, imagen_antes, imagen_despues, usuario):
         ok, png = cv2.imencode(".png", resultado.imagen_resultado)
         analisis.save()
         if ok:
-            analisis.imagen_resultado.save(f"analisis_{analisis.pk}.png", ContentFile(png.tobytes()), save=True)
+            analisis.imagen_resultado.save(f"{uuid.uuid4().hex}.png", ContentFile(png.tobytes()), save=True)
 
         Alerta.objects.bulk_create([
             Alerta(

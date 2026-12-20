@@ -14,3 +14,6 @@ Thumbs.db
 # imagenes de trabajo (se suben por la app, no al repositorio)
 *.tif
 *.tiff
+
+# clave secreta generada para desarrollo (config/settings.py)
+.clave-desarrollo

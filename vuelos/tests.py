@@ -30,7 +30,7 @@ def geotiff(oeste, norte, paso=0.0001, ancho=300, alto=300):
     return SimpleUploadedFile("sentinel.tif", salida.getvalue(), "image/tiff")
 
 
-@override_settings(MEDIA_ROOT=MEDIA_TEMPORAL)
+@override_settings(MEDIA_ROOT=MEDIA_TEMPORAL, DEMO_HABILITADA=True)
 class RegistroVueloTests(TestCase):
     @classmethod
     def setUpTestData(cls):

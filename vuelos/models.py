@@ -1,5 +1,15 @@
+import uuid
+from pathlib import Path
+
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
+
+
+def ruta_imagen(instancia, nombre_original):
+    """vuelos/AAAA/MM/<uuid>.<ext>: el nombre original (que puede revelar al cliente) no se guarda."""
+    extension = Path(nombre_original).suffix.lower()
+    return f"vuelos/{timezone.now():%Y/%m}/{uuid.uuid4().hex}{extension}"
 
 
 class Vuelo(models.Model):
@@ -25,7 +35,7 @@ class Imagen(models.Model):
         SATELITE = "satelite", "Imagen satelital"
 
     vuelo = models.ForeignKey(Vuelo, on_delete=models.PROTECT, related_name="imagenes")
-    archivo = models.ImageField(upload_to="vuelos/%Y/%m/")
+    archivo = models.ImageField(upload_to=ruta_imagen)
     fuente = models.CharField(max_length=20, choices=Fuente.choices, default=Fuente.DRON)
     # Limites geograficos de la imagen (georreferenciacion)
     norte = models.FloatField()

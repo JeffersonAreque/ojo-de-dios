@@ -27,8 +27,9 @@ def lista(request):
 def nuevo(request):
     concesiones = concesiones_visibles(request.user)
     concesion = None
-    if request.GET.get("concesion") or request.POST.get("concesion"):
-        concesion = get_object_or_404(concesiones, pk=request.GET.get("concesion") or request.POST.get("concesion"))
+    elegida = request.GET.get("concesion") or request.POST.get("concesion") or ""
+    if elegida.isdecimal():  # un valor no numérico se ignora y se vuelve a mostrar el selector
+        concesion = get_object_or_404(concesiones, pk=elegida)
 
     form = AnalisisForm(request.POST or None, concesion=concesion) if concesion else None
     if form and form.is_valid():

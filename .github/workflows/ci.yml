@@ -1,0 +1,50 @@
+# Integracion continua: cada PR y cada cambio en main corre la suite completa
+# sobre PostgreSQL 16, igual que en produccion. Sin DEBUG: se prueba la
+# configuracion segura de verdad.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    name: Pruebas (Python 3.12 + PostgreSQL 16)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          # Base desechable de la CI, solo accesible dentro del runner: sin contrasena.
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: ojodedios
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DB_HOST: localhost
+      DB_USER: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.lock
+      - name: Instalar dependencias (versiones fijas y verificadas por hash, solo paquetes compilados)
+        run: pip install --require-hashes --only-binary ":all:" -r requirements.lock
+      - name: Clave secreta efimera (solo para esta ejecucion)
+        run: echo "SECRET_KEY=$(python -c 'import secrets; print(secrets.token_urlsafe(50))')" >> "$GITHUB_ENV"
+      - name: Migraciones al dia
+        run: python manage.py makemigrations --check --dry-run
+      - name: Pruebas
+        run: python manage.py test --noinput

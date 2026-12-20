@@ -1,9 +1,8 @@
-from django.conf import settings
-from django.conf.urls.static import static
 from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import include, path
 
+from cuentas.archivos import servir_archivo
 from cuentas.pwa import manifest, service_worker, sin_conexion
 from cuentas.views import inicio, negocio
 
@@ -25,4 +24,6 @@ urlpatterns = [
     path("analisis/", include("analisis.urls")),
     path("alertas/", include("alertas.urls")),
     path("admin/", admin.site.urls),
-] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+    # Archivos de los clientes: siempre a traves de la vista con permisos (nunca como estaticos).
+    path("media/<path:ruta>", servir_archivo, name="archivo"),
+]

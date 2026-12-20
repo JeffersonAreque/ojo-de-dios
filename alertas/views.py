@@ -49,7 +49,7 @@ def historial(request):
         alertas = alertas.filter(estado=filtros["estado"])
     if filtros["gravedad"]:
         alertas = alertas.filter(gravedad=filtros["gravedad"])
-    if filtros["concesion"]:
+    if filtros["concesion"].isdecimal():  # un valor no numérico se ignora
         alertas = alertas.filter(concesion_id=filtros["concesion"])
 
     alertas = alertas.order_by("-analisis__ejecutado", "-area_m2")

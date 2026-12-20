@@ -4,11 +4,13 @@ Uso:
     python manage.py cargar_demo             # usuarios, concesion y 2 vuelos
     python manage.py cargar_demo --analizar  # ademas ejecuta el analisis
 """
+import secrets
 from datetime import date
 
 import cv2
+from django.conf import settings
 from django.core.files.base import ContentFile
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from analisis.servicio import ejecutar_analisis
@@ -33,8 +35,14 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--analizar", action="store_true", help="Ejecuta tambien el analisis de cambio.")
 
-    @transaction.atomic
     def handle(self, *args, **opciones):
+        # Crea usuarios con una clave conocida: nunca en un servidor real.
+        if not settings.DEMO_HABILITADA:
+            raise CommandError("Los datos de demostración solo se cargan en desarrollo (DEBUG=1).")
+        self._cargar(opciones)
+
+    @transaction.atomic
+    def _cargar(self, opciones):
         empresa, _ = Concesionaria.objects.get_or_create(
             ruc="20600000001",
             defaults={"razon_social": "Ecoturismo Río Tambopata S.A.C.", "contacto": "Gerencia de operaciones",
@@ -48,9 +56,15 @@ class Command(BaseCommand):
             "cliente": dict(rol=Usuario.Rol.CONCESIONARIO, first_name="Carla", last_name="Concesionaria",
                             concesionaria=empresa),
         }
+        clave_admin = None
         for nombre, datos in usuarios.items():
             u, creado = Usuario.objects.get_or_create(username=nombre, defaults=datos)
-            if creado:
+            # El superusuario nunca conserva la clave pública de la demo, tampoco si viene de una base antigua.
+            if u.is_superuser and (creado or u.check_password(CLAVE_DEMO)):
+                clave_admin = secrets.token_urlsafe(9)
+                u.set_password(clave_admin)
+                u.save()
+            elif creado:
                 u.set_password(CLAVE_DEMO)
                 u.save()
 
@@ -80,5 +94,9 @@ class Command(BaseCommand):
             self.stdout.write(f"Análisis {analisis.pk}: {analisis.mensaje}")
 
         self.stdout.write(self.style.SUCCESS(
-            f"Listo. Usuarios: admin, analista, tecnico, cliente (contraseña: {CLAVE_DEMO})"
+            f"Listo. Usuarios de demostración: analista, tecnico, cliente (contraseña: {CLAVE_DEMO})"
         ))
+        if clave_admin:
+            self.stdout.write(f"Administrador: admin (contraseña generada: {clave_admin}). Anótala; no se vuelve a mostrar.")
+        else:
+            self.stdout.write("Administrador: admin (ya existía; su contraseña no cambió).")

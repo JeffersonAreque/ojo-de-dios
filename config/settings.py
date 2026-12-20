@@ -1,19 +1,40 @@
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-load_dotenv(BASE_DIR / ".env")
+# OJO_SIN_DOTENV=1 permite a las pruebas evaluar la configuracion sin el .env local.
+if not os.getenv("OJO_SIN_DOTENV"):
+    load_dotenv(BASE_DIR / ".env")
 
-SECRET_KEY = os.getenv("SECRET_KEY", "solo-para-desarrollo-cambiar-en-produccion")
-DEBUG = os.getenv("DEBUG", "1") == "1"
+# Seguro por defecto: sin DEBUG=1 explicito, el sistema corre como en produccion.
+DEBUG = os.getenv("DEBUG", "0") == "1"
+SECRET_KEY = os.getenv("SECRET_KEY", "")
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured(
+            "Falta SECRET_KEY. Defínela en .env (o usa DEBUG=1 solo en tu computadora). Para generar una: "
+            "python -c \"from django.core.management.utils import get_random_secret_key as k; print(k())\"")
+    # Desarrollo sin clave: se genera una al azar y se guarda en un archivo ignorado por git,
+    # para que las sesiones sobrevivan a los reinicios del servidor de desarrollo.
+    _archivo_clave = BASE_DIR / ".clave-desarrollo"
+    if not _archivo_clave.exists():
+        from django.core.management.utils import get_random_secret_key
+        _archivo_clave.write_text(get_random_secret_key(), encoding="utf-8")
+    SECRET_KEY = _archivo_clave.read_text(encoding="utf-8").strip()
+
 ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
-# Para abrir el sistema desde el celular con HTTPS (necesario para instalar la app) se usa un
+# Para abrir el sistema desde el celular con HTTPS (necesario para instalar la app) se puede usar un
 # tunel temporal de Cloudflare: cloudflared tunnel --url http://localhost:8000
-if DEBUG:
+# Es opcional (TUNEL_CLOUDFLARE=1) porque publica en internet un servidor de desarrollo.
+if DEBUG and os.getenv("TUNEL_CLOUDFLARE") == "1":
     ALLOWED_HOSTS += [".trycloudflare.com"]
-CSRF_TRUSTED_ORIGINS = ["https://*.trycloudflare.com"] if DEBUG else []
+    CSRF_TRUSTED_ORIGINS = ["https://*.trycloudflare.com"]
+
+# Los datos de demostracion (usuarios con clave conocida) solo se cargan en desarrollo.
+DEMO_HABILITADA = DEBUG
 
 INSTALLED_APPS = [
     "django.contrib.admin",

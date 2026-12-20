@@ -17,8 +17,8 @@ def vuelos_visibles(usuario):
 @login_required
 def lista(request):
     vuelos = vuelos_visibles(request.user).prefetch_related("imagenes")
-    concesion_id = request.GET.get("concesion")
-    if concesion_id:
+    concesion_id = request.GET.get("concesion", "")
+    if concesion_id.isdecimal():  # un valor no numérico se ignora (antes causaba un error 500)
         vuelos = vuelos.filter(concesion_id=concesion_id)
     return render(request, "vuelos/lista.html", {
         "vuelos": vuelos,
