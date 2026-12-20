@@ -14,7 +14,7 @@ from .models import Alerta
 MEDIA_TEMPORAL = tempfile.mkdtemp()
 
 
-@override_settings(MEDIA_ROOT=MEDIA_TEMPORAL)
+@override_settings(MEDIA_ROOT=MEDIA_TEMPORAL, DEMO_HABILITADA=True)
 class FlujoAlertasTests(TestCase):
     """Recorre el caso de uso CU-01 con los datos de demostracion."""
 
