@@ -67,7 +67,19 @@ Cada etapa del plan de mejora actualiza esta tabla. Un hallazgo se marca como ce
 | §4 Robustez del detector | ✅ Cerrado (con límites documentados) | Etapas 3a y 3b | Máscara de nubes, regla de aclarado (temporada seca), exclusión de bordes sin datos y aviso de temporadas distintas. Nube: de 28 zonas falsas a 0; dosel seco: de 449 a 0. Probado con un par real de Sentinel-2 (`docs/ROBUSTEZ.md`). La desalineación de 2 px o más queda fuera de lo garantizado |
 | M3 Lectura incompleta del GeoTIFF | ✅ Cerrado | Etapa 3b | `LecturaGeoTiffTests`: amarre en cualquier píxel, PixelIsPoint, matriz sin rotación; las imágenes rotadas se rechazan. Verificado con GeoTIFF reales escritos por GDAL |
 | M8 El PDF afirmaba "Sentinel-2, 10 m" | ✅ Cerrado | Etapa 3b | La resolución sale de la georreferencia y la fuente, de lo registrado en el vuelo |
-| Resto | Pendiente | Etapa 4 o fuera del plan | — |
+| A2 Falsos positivos con nubes y estación | ✅ Cerrado (con límites documentados) | Etapas 3a y 3b | Es la fila §4. La desalineación de 2 px o más sigue dando zonas falsas pequeñas: se documenta y queda fuera de lo garantizado |
+| A5 No se puede desplegar | ✅ Cerrado | Etapas 2a y 2b | Las filas §6: Docker, gunicorn, estáticos, `check --deploy` y CI |
+| A6 La cobertura no prueba lo que importa | ⚠️ Parcial | Etapas 1a a 4 | La cobertura mínima del 90 % está en la CI y el aislamiento lo protege `AislamientoEntreClientesTests`. Vistas: alertas 58 → 94 %, análisis 62 → 82 %, concesiones 67 → 73 %, cuentas 74 → 100 %. `concesiones/geo.py` sigue en 70 % |
+| A4 Promesa de una notificación inexistente | ✅ Texto corregido · ❌ Notificación pendiente | Etapa 4 | `test_no_se_promete_una_notificacion_que_no_existe`. La interfaz dice que el concesionario verá la alerta al entrar. El aviso por correo o mensaje sigue sin existir |
+| §5 «Sin alertas» ambiguo para el cliente | ✅ Cerrado | Etapa 4 | `RetoquesDeInterfazTests`: último análisis con sus fechas, «todavía no se analizó» y «sigue en revisión» sin revelar cuántas zonas (RF-003) |
+| §5 Botones antes/después solo con el año | ✅ Cerrado | Etapa 4 | `test_los_botones_antes_despues_muestran_la_fecha_completa` |
+| §5 Leyenda que tapa el mapa en el celular | ✅ Cerrado | Etapa 4 | Leyenda plegable (`<details>`), cerrada por debajo de 768 px. Verificado en Playwright a 390 px (no hay pruebas automáticas de JavaScript) |
+| §6 Documentación | ✅ Cerrado | Etapa 4 | `docs/ARQUITECTURA.md`, 4 ADR en `docs/adr/` y README con capturas y hoja de ruta |
+| A3 Análisis dentro de la petición web | ❌ Pendiente | Fuera del plan | Necesita una cola de tareas (ver la hoja de ruta del README) |
+| M5 El personal ve a todos los clientes | ❌ Pendiente | Fuera del plan | Es una decisión de producto: hay que definir si existen analistas por cliente |
+| B1, B2, B5 | ❌ Pendientes | Fuera del plan | Son de gravedad baja |
+| B6 Nombre de una persona real en `preparar_demo.py` | ❌ Pendiente: decides tú | — | Ver `docs/REPORTE-TRABAJO-SOLO.md`. No se tocó porque el dato es tuyo y el repositorio es público |
+| Resto de §5 y §6 | ❌ Pendiente | Rediseño o fuera del plan | La tarjeta roja con 0 alertas, el peso de Confirmar/Descartar, las coordenadas UTM en el detalle, el almacenamiento, la observabilidad y los respaldos |
 
 **Corrección a M7:** el letrero que consultaba Nominatim solo existía en la pantalla *Nueva concesión*, que usa el analista, no en todos los mapas como decía la primera versión de esta auditoría.
 
@@ -78,8 +90,10 @@ Cada etapa del plan de mejora actualiza esta tabla. Un hallazgo se marca como ce
 | # | Hallazgo | Gravedad | Estado |
 |---|---|---|---|
 | N1 | Los scripts se versionan a mano (`mapa.js?v=7`). Si alguien olvida subir el número, los usuarios siguen ejecutando el código anterior. Ocurrió en la etapa 1b. | Media | ✅ Cerrado en la etapa 2a |
-| N2 | Un usuario con sesión iniciada que abre `/login/` ve una página vacía en lugar de ser redirigido. | Baja | Pendiente: etapa 4 |
+| N2 | Un usuario con sesión iniciada que abre `/login/` ve una página vacía en lugar de ser redirigido. | Baja | ✅ Cerrado en la etapa 4. Con sesión, `/login/` lleva al inicio e ignora `next`; ver N6 |
 | N3 | En la prueba de M7, el navegador mostró la página vieja hasta que se desregistró el service worker. No se pudo reproducir de forma concluyente: falta revisar las cabeceras de caché de las páginas con sesión. | Media (sin confirmar) | ✅ Cerrado en la etapa 2a: la causa era el service worker, que servía `/static/` desde su caché con una versión fija |
+| N5 | **Inyección de marcado en el PDF.** ReportLab interpreta etiquetas en sus `Paragraph`. Un nombre de concesión, una razón social o una fuente de vuelo con `<img src='http://…'/>` hacía que el servidor pidiera esa URL (SSRF), y un `<` suelto rompía el informe. Lo señaló la revisión de seguridad automática del PR #7; la prueba reprodujo el pedido a la URL. | Alta | ✅ Cerrado en la etapa 3b. Todo texto de usuario pasa por `reporte_datos.texto()`, y el nombre del archivo PDF se limita a caracteres seguros |
+| N6 | Al resolver N2 con `redirect_authenticated_user=True`, `/login/?next=<imagen>` redirigía a la imagen solo si había sesión. Otro sitio podía saber si su visitante tenía sesión aquí; la documentación de Django lo advierte. Lo encontró la revisión del PR #8 antes de fusionar. | Baja | ✅ Cerrado en la etapa 4 (`test_con_sesion_iniciada_el_login_ignora_next`) |
 | N4 | SonarCloud estaba instalado en el repositorio, pero no lo documentaba ningún archivo del proyecto. La primera versión de la CI escondía un YAML inválido: GitHub no ejecutaba las pruebas y el resumen del PR igual se veía en verde. | Proceso | Corregido: antes de fusionar se verifica la ejecución del commit exacto |
 
 ---
@@ -359,7 +373,7 @@ El comentario de que "es la línea base contra la que se comparará la IA de la 
 | Observabilidad | ❌ | Logs estructurados, seguimiento de errores (Sentry o similar), un endpoint de salud y métricas de análisis (duración y zonas por análisis) |
 | Respaldos | ❌ | Copias de PostgreSQL y de las imágenes, con una restauración probada |
 | Dependencias | ✅ Etapa 1a | Versiones fijas y archivo de bloqueo (M9) |
-| Documentación | ⚠️ | Hay un buen README (solo para Windows), un modelo de datos, el guion de la demo y una guía de imágenes. Faltan: documento de arquitectura, decisiones registradas (ADR) como "por qué ExG y no NDVI" o "por qué no PostGIS", guía de despliegue y operación, y política de datos y privacidad |
+| Documentación | ✅ Etapa 4: arquitectura, ADR y README de portafolio. Falta la guía de operación | Hay un buen README (solo para Windows), un modelo de datos, el guion de la demo y una guía de imágenes. Faltan: documento de arquitectura, decisiones registradas (ADR) como "por qué ExG y no NDVI" o "por qué no PostGIS", guía de despliegue y operación, y política de datos y privacidad |
 | Notificaciones | ❌ | Correo, WhatsApp o push al confirmar una alerta (A4) |
 
 ---
