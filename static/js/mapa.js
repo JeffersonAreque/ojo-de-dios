@@ -24,9 +24,13 @@ function crearMapa(idContenedor, opciones = {}) {
   ).addTo(mapa);
   // Mosaico Sentinel-2 sin nubes (EOX, año 2023): el mismo satélite que usa Copernicus Browser,
   // más actual que el fondo de Esri en zonas de minería como La Pampa. Hasta zoom 15 aprox. (10 m/píxel).
+  // Licencia: gratis solo para uso NO comercial (CC BY-NC-SA 4.0); un uso comercial exige licencia
+  // pagada de EOX. La atribución sigue la que pide la licencia. Ver docs/IMAGENES-Y-LICENCIAS.md.
   const sentinel = L.tileLayer(
     "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2023_3857/default/g/{z}/{y}/{x}.jpg",
-    { maxZoom: 19, maxNativeZoom: 15, attribution: "Sentinel-2 cloudless 2023 © EOX (datos Copernicus modificados)" }
+    { maxZoom: 19, maxNativeZoom: 15, attribution: '<a href="https://cloudless.eox.at">EOxCloudless</a> 2023 de EOX IT Services GmbH ' +
+        "(contiene datos Copernicus Sentinel modificados, 2023) · " +
+        '<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>' }
   );
   if (opciones.base === "sentinel") {
     mapa.removeLayer(satelite);
@@ -37,7 +41,7 @@ function crearMapa(idContenedor, opciones = {}) {
     });
   }
   const calles = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 19, attribution: "© OpenStreetMap",
+    maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">colaboradores de OpenStreetMap</a>',
   });
 
   // nombres de paises, departamentos, ciudades y rios encima del satelite
