@@ -139,6 +139,8 @@ h1, h2, h3, h4, h5, h6, .h4, .h6, .kpi .valor, .marca-nombre { font-family: "Bar
 .leaflet-tooltip-top:before { border-top-color: var(--linea); }
 
 .leyenda { background: rgba(13,24,19,.9); color: var(--tinta); border: 1px solid var(--linea); padding: .55rem .8rem; border-radius: 6px; font-size: .8rem; line-height: 1.7; }
+.leyenda summary { cursor: pointer; font-weight: 600; }
+.leyenda[open] summary { margin-bottom: .2rem; }
 .leyenda span { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; }
 .leyenda .linea-limite { display: inline-block; width: 16px; height: 0; border-top: 2px dashed var(--limite); vertical-align: middle; margin-right: 6px; }
 

@@ -6,6 +6,7 @@ from django.shortcuts import render
 from alertas.mapa import alertas_geojson
 from alertas.models import Alerta
 from alertas.selectores import alertas_visibles
+from analisis.models import Analisis
 from vuelos.models import Vuelo
 
 from .negocio import resumen_negocio
@@ -31,6 +32,11 @@ def inicio(request):
             {"id": c.pk, "nombre": c.nombre, "limite": c.limite} for c in concesiones
         ],
         "mapa_alertas": alertas_geojson(alertas),
+        # Para que "sin alertas" no se confunda con "nadie analizó nada".
+        "ultimo_analisis": (Analisis.objects.filter(concesion__in=concesiones, estado=Analisis.Estado.COMPLETADO)
+                            .select_related("imagen_antes__vuelo", "imagen_despues__vuelo")
+                            .annotate(en_revision=Count("alertas", filter=Q(alertas__estado=Alerta.Estado.PENDIENTE)))
+                            .order_by("-ejecutado").first()),
     }
     return render(request, "inicio.html", contexto)
 

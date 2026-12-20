@@ -286,3 +286,70 @@ class HistorialDeRevisionTests(TestCase):
         campos = modelo_admin.get_readonly_fields(request, self.alerta)
         for campo in ("estado", "revisado_por", "fecha_revision", "comentario"):
             self.assertIn(campo, campos)
+
+
+@override_settings(MEDIA_ROOT=MEDIA_TEMPORAL, DEMO_HABILITADA=True)
+class RetoquesDeInterfazTests(TestCase):
+    """Etapa 4: lo que la interfaz dice tiene que ser cierto y útil."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("cargar_demo", "--analizar", stdout=StringIO())
+
+    def entrar(self, usuario):
+        self.client.force_login(Usuario.objects.get(username=usuario))
+
+    def test_el_cliente_ve_cuando_fue_el_ultimo_analisis(self):
+        from analisis.models import Analisis
+        analisis = Analisis.objects.get()
+        self.entrar("cliente")
+        r = self.client.get(reverse("inicio"))
+        self.assertContains(r, "Último análisis")
+        self.assertContains(r, f"{analisis.imagen_despues.vuelo.fecha_vuelo:%d/%m/%Y}")
+
+    def test_el_cliente_sabe_que_el_ultimo_analisis_sigue_en_revision(self):
+        # Con alertas pendientes no se le puede decir "sin alertas": el analista aún no decidió.
+        self.entrar("cliente")
+        r = self.client.get(reverse("inicio"))
+        self.assertContains(r, "en revisión")
+        self.assertNotContains(r, "Sin alertas en lo analizado")
+        self.assertNotContains(r, "zonas en revisión")  # RF-003: ni siquiera cuántas
+
+    def test_el_cliente_sin_analisis_sabe_que_aun_no_se_analizo(self):
+        from concesiones.models import Concesion, Concesionaria
+        empresa = Concesionaria.objects.create(ruc="20999999991", razon_social="Nueva")
+        Usuario.objects.create_user("nuevo", password="x", rol=Usuario.Rol.CONCESIONARIO, concesionaria=empresa)
+        Concesion.objects.create(concesionaria=empresa, nombre="Recién registrada", codigo_contrato="N-1",
+                                 limite=[[-69.30, -12.80], [-69.29, -12.80], [-69.29, -12.81]])
+        self.entrar("nuevo")
+        r = self.client.get(reverse("inicio"))
+        self.assertContains(r, "Todavía no se analizó ninguna imagen")
+        self.assertNotContains(r, "Sin alertas por ahora")
+
+    def test_los_botones_antes_despues_muestran_la_fecha_completa(self):
+        alerta = Alerta.objects.first()
+        self.entrar("analista")
+        r = self.client.get(reverse("alertas:detalle", args=[alerta.pk]))
+        self.assertContains(r, f"Ver antes ({alerta.analisis.imagen_antes.vuelo.fecha_vuelo:%d/%m/%Y})")
+        self.assertContains(r, f"Ver después ({alerta.analisis.imagen_despues.vuelo.fecha_vuelo:%d/%m/%Y})")
+
+    def test_no_se_promete_una_notificacion_que_no_existe(self):
+        # A4: no hay correo, SMS ni push; el concesionario lo ve al entrar al sistema.
+        alerta = Alerta.objects.first()
+        self.entrar("analista")
+        r = self.client.get(reverse("alertas:detalle", args=[alerta.pk]))
+        self.assertNotContains(r, "se notifica al concesionario")
+        self.assertContains(r, "no se le envía ningún aviso")
+        r = self.client.post(reverse("alertas:detalle", args=[alerta.pk]), {"decision": "descartar"}, follow=True)
+        self.assertNotContains(r, "no se notifica")
+
+    def test_con_sesion_iniciada_el_login_lleva_al_inicio(self):
+        self.entrar("analista")
+        self.assertRedirects(self.client.get(reverse("login")), reverse("inicio"))
+
+    def test_con_sesion_iniciada_el_login_ignora_next(self):
+        # Si redirigiera a "next", otro sitio sabría si su visitante tiene sesión aquí con
+        # <img src=".../login/?next=/static/icono.png"> (advertencia de la documentación de Django).
+        self.entrar("analista")
+        r = self.client.get(reverse("login"), {"next": "/static/img/icono-192.png"})
+        self.assertRedirects(r, reverse("inicio"))
