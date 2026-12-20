@@ -11,7 +11,7 @@ from openpyxl.utils import get_column_letter
 from cuentas.permisos import concesiones_visibles
 
 from .mapa import alertas_geojson
-from .models import Alerta, AlertaYaRevisada
+from .models import Alerta, AlertaYaRevisada, Aviso
 from .selectores import alertas_visibles
 
 
@@ -58,7 +58,8 @@ def detalle(request, pk):
                 return redirect("alertas:detalle", pk=alerta.pk)
             confirmar = request.POST.get("decision") == "confirmar"
             alerta.revisar(request.user, confirmar, comentario)
-            messages.success(request, "Alerta confirmada: el concesionario la verá al entrar al sistema." if confirmar
+            messages.success(request, "Alerta confirmada: el concesionario recibió un aviso en el sistema y, "
+                                      "si tiene correo registrado, un correo." if confirmar
                              else "Detección descartada: el concesionario no la verá.")
         except AlertaYaRevisada:
             messages.warning(request, "Otro analista revisó esta alerta mientras la tenías abierta. "
@@ -72,6 +73,8 @@ def detalle(request, pk):
         )
         return redirect("alertas:detalle", pk=siguiente.pk) if siguiente else redirect("analisis:detalle", pk=alerta.analisis_id)
 
+    if request.user.es_concesionario:
+        Aviso.objects.filter(usuario=request.user, alerta=alerta, leido__isnull=True).update(leido=timezone.now())
     c = alerta.concesion
     a = alerta.analisis
     return render(request, "alertas/detalle.html", {
@@ -84,6 +87,19 @@ def detalle(request, pk):
             {"url": a.imagen_despues.archivo.url, "limites": a.imagen_despues.limites_leaflet, "nombre": "Después"},
             {"url": a.imagen_antes.archivo.url, "limites": a.imagen_antes.limites_leaflet, "nombre": "Antes"},
         ],
+    })
+
+
+@login_required
+def avisos(request):
+    """RF-08: bandeja de avisos del usuario. Solo de alertas que hoy están confirmadas y que puede ver."""
+    propios = Aviso.objects.filter(usuario=request.user, alerta__estado=Alerta.Estado.CONFIRMADA,
+                                   alerta__in=alertas_visibles(request.user))
+    if request.method == "POST":  # marcar todos como leídos
+        propios.filter(leido__isnull=True).update(leido=timezone.now())
+        return redirect("alertas:avisos")
+    return render(request, "alertas/avisos.html", {
+        "avisos": propios.select_related("alerta__concesion", "alerta__analisis"),
     })
 
 

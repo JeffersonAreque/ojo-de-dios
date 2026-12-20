@@ -2,13 +2,15 @@ import shutil
 import tempfile
 from io import StringIO
 
+from django.core import mail
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
+from concesiones.models import Concesionaria
 from cuentas.models import Usuario
 
-from .models import Alerta
+from .models import Alerta, Aviso
 
 MEDIA_TEMPORAL = tempfile.mkdtemp()
 
@@ -32,6 +34,13 @@ class FlujoAlertasTests(TestCase):
     def test_el_analisis_crea_alertas_pendientes(self):
         self.assertTrue(Alerta.objects.exists())
         self.assertFalse(Alerta.objects.exclude(estado=Alerta.Estado.PENDIENTE).exists())
+
+    def test_el_cliente_de_la_demo_tiene_correo_para_ver_el_aviso_en_la_consola(self):
+        cliente = Usuario.objects.get(username="cliente")
+        cliente.email = ""
+        cliente.save()
+        call_command("cargar_demo", stdout=StringIO())  # una base de demo anterior a RF-08 se completa
+        self.assertTrue(Usuario.objects.get(username="cliente").email.endswith(".example"))
 
     def test_concesionario_no_ve_alertas_sin_confirmar(self):
         alerta = Alerta.objects.first()
@@ -343,15 +352,14 @@ class RetoquesDeInterfazTests(TestCase):
         self.assertContains(r, f"Ver antes ({alerta.analisis.imagen_antes.vuelo.fecha_vuelo:%d/%m/%Y})")
         self.assertContains(r, f"Ver después ({alerta.analisis.imagen_despues.vuelo.fecha_vuelo:%d/%m/%Y})")
 
-    def test_no_se_promete_una_notificacion_que_no_existe(self):
-        # A4: no hay correo, SMS ni push; el concesionario lo ve al entrar al sistema.
+    def test_la_interfaz_promete_solo_el_aviso_que_existe(self):
+        # A4 y RF-08: al confirmar se avisa en el sistema y por correo; al descartar, a nadie.
         alerta = Alerta.objects.first()
         self.entrar("analista")
         r = self.client.get(reverse("alertas:detalle", args=[alerta.pk]))
-        self.assertNotContains(r, "se notifica al concesionario")
-        self.assertContains(r, "no se le envía ningún aviso")
+        self.assertContains(r, "se le avisa dentro del sistema y por correo")
         r = self.client.post(reverse("alertas:detalle", args=[alerta.pk]), {"decision": "descartar"}, follow=True)
-        self.assertNotContains(r, "no se notifica")
+        self.assertContains(r, "el concesionario no la verá")
 
     def test_con_sesion_iniciada_el_login_lleva_al_inicio(self):
         self.entrar("analista")
@@ -363,3 +371,105 @@ class RetoquesDeInterfazTests(TestCase):
         self.entrar("analista")
         r = self.client.get(reverse("login"), {"next": "/static/img/icono-192.png"})
         self.assertRedirects(r, reverse("inicio"))
+
+
+@override_settings(MEDIA_ROOT=MEDIA_TEMPORAL, DEMO_HABILITADA=True)
+class AvisosAlConcesionarioTests(TestCase):
+    """RF-08: al confirmar una alerta, el concesionario recibe un aviso en el sistema y un correo."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("cargar_demo", "--analizar", stdout=StringIO())
+        cls.cliente = Usuario.objects.get(username="cliente")
+        cls.cliente.email = "carla@ejemplo.test"
+        cls.cliente.save()
+        otra = Concesionaria.objects.create(ruc="20999999999", razon_social="Otra empresa")
+        cls.ajeno = Usuario.objects.create_user("ajeno", email="ajeno@ejemplo.test", password="x",
+                                                rol=Usuario.Rol.CONCESIONARIO, concesionaria=otra)
+
+    def setUp(self):
+        self.alerta = Alerta.objects.filter(estado=Alerta.Estado.PENDIENTE).order_by("-area_m2").first()
+
+    def decidir(self, decision):
+        self.client.force_login(Usuario.objects.get(username="analista"))
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse("alertas:detalle", args=[self.alerta.pk]), {"decision": decision})
+
+    def test_confirmar_deja_un_aviso_sin_leer_al_cliente(self):
+        self.decidir("confirmar")
+        self.client.force_login(self.cliente)
+        r = self.client.get(reverse("inicio"))
+        self.assertEqual(r.context["avisos_sin_leer"], 1)
+        self.assertContains(r, "alerta nueva")
+        self.assertContains(self.client.get(reverse("alertas:avisos")), reverse("alertas:detalle", args=[self.alerta.pk]))
+
+    def test_confirmar_envia_un_correo_solo_al_cliente_de_esa_concesion(self):
+        self.decidir("confirmar")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["carla@ejemplo.test"])
+        self.assertIn(self.alerta.concesion.nombre, mail.outbox[0].subject)
+        self.assertIn(f"{self.alerta.area_ha:.2f} ha", mail.outbox[0].body)
+
+    def test_descartar_no_avisa_a_nadie(self):
+        self.decidir("descartar")
+        self.assertFalse(Aviso.objects.exists())
+        self.assertEqual(mail.outbox, [])
+
+    def test_abrir_la_alerta_marca_el_aviso_como_leido(self):
+        self.decidir("confirmar")
+        self.client.force_login(self.cliente)
+        self.client.get(reverse("alertas:detalle", args=[self.alerta.pk]))
+        self.assertEqual(self.client.get(reverse("inicio")).context["avisos_sin_leer"], 0)
+
+    def test_marcar_todos_como_leidos(self):
+        self.decidir("confirmar")
+        self.client.force_login(self.cliente)
+        self.client.post(reverse("alertas:avisos"))
+        self.assertFalse(Aviso.objects.filter(usuario=self.cliente, leido__isnull=True).exists())
+
+    def test_otra_concesionaria_no_recibe_ni_ve_el_aviso(self):
+        self.decidir("confirmar")
+        self.client.force_login(self.ajeno)
+        self.assertEqual(self.client.get(reverse("inicio")).context["avisos_sin_leer"], 0)
+        self.assertNotContains(self.client.get(reverse("alertas:avisos")),
+                               reverse("alertas:detalle", args=[self.alerta.pk]))
+        self.client.post(reverse("alertas:avisos"))  # marcar "todos" no toca los avisos de otros
+        self.assertTrue(Aviso.objects.filter(usuario=self.cliente, leido__isnull=True).exists())
+
+    def test_cada_usuario_de_la_empresa_tiene_su_propio_aviso(self):
+        colega = Usuario.objects.create_user("colega", password="x", rol=Usuario.Rol.CONCESIONARIO,
+                                             concesionaria=self.cliente.concesionaria)
+        self.decidir("confirmar")
+        self.client.force_login(colega)
+        self.client.get(reverse("alertas:detalle", args=[self.alerta.pk]))  # el colega la lee
+        self.assertEqual(len(self.client.get(reverse("alertas:avisos")).context["avisos"]), 1)
+        self.client.force_login(self.cliente)
+        self.assertEqual(self.client.get(reverse("inicio")).context["avisos_sin_leer"], 1)  # el cliente, no
+
+    def test_si_se_corrige_a_descartada_el_aviso_desaparece(self):
+        self.decidir("confirmar")
+        self.alerta.refresh_from_db()
+        self.alerta.corregir(Usuario.objects.get(username="analista"), "Era sombra de nube",
+                             estado_visto=Alerta.Estado.CONFIRMADA)
+        self.client.force_login(self.cliente)
+        self.assertEqual(self.client.get(reverse("inicio")).context["avisos_sin_leer"], 0)
+        self.assertNotContains(self.client.get(reverse("alertas:avisos")),
+                               reverse("alertas:detalle", args=[self.alerta.pk]))
+
+    def test_un_correo_que_falla_no_impide_confirmar(self):
+        with override_settings(EMAIL_BACKEND="alertas.tests.BackendQueFalla"), \
+                self.assertLogs("alertas.avisos", "ERROR") as registro:
+            self.decidir("confirmar")
+        self.assertIn(f"alerta {self.alerta.pk}", registro.output[0])
+        self.alerta.refresh_from_db()
+        self.assertEqual(self.alerta.estado, Alerta.Estado.CONFIRMADA)
+        self.assertTrue(Aviso.objects.filter(usuario=self.cliente).exists())
+
+
+class BackendQueFalla:
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def send_messages(self, mensajes):
+        raise ConnectionRefusedError("servidor de correo caído")
+

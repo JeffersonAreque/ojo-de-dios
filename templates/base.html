@@ -26,6 +26,10 @@
       <a class="nav-link {% if not seccion and request.resolver_match.url_name == 'inicio' %}activo{% endif %}" href="{% url 'inicio' %}"><i class="bi bi-map"></i><span class="etq" data-corto="Mapa">Mapa general</span></a>
       <a class="nav-link {% if seccion == 'alertas' %}activo{% endif %}" href="{% url 'alertas:historial' %}"><i class="bi bi-exclamation-triangle"></i><span class="etq" data-corto="Alertas">Alertas</span>
         {% if alertas_pendientes %}<span class="contador" title="Pendientes de revisión">{{ alertas_pendientes }}</span>{% endif %}</a>
+      {% if user.es_concesionario %}
+      <a class="nav-link {% if request.resolver_match.url_name == 'avisos' %}activo{% endif %}" href="{% url 'alertas:avisos' %}"><i class="bi bi-bell"></i><span class="etq" data-corto="Avisos">Avisos</span>
+        {% if avisos_sin_leer %}<span class="contador" title="Avisos sin leer">{{ avisos_sin_leer }}</span>{% endif %}</a>
+      {% endif %}
       <a class="nav-link {% if seccion == 'concesiones' %}activo{% endif %}" href="{% url 'concesiones:lista' %}"><i class="bi bi-bounding-box"></i><span class="etq" data-corto="Concesiones">Concesiones</span></a>
       {% if not user.es_concesionario %}
       <a class="nav-link {% if seccion == 'vuelos' %}activo{% endif %}" href="{% url 'vuelos:lista' %}"><i class="bi bi-airplane"></i><span class="etq" data-corto="Vuelos">Vuelos</span></a>
@@ -49,6 +53,11 @@
   </aside>
   {% endwith %}
   <main class="contenido">
+    {% if avisos_sin_leer and request.resolver_match.url_name != 'avisos' %}
+      <div class="alert alert-warning py-2 d-flex align-items-center gap-2"><i class="bi bi-bell-fill"></i>
+        <span>Tiene {{ avisos_sin_leer }} alerta{{ avisos_sin_leer|pluralize }} nueva{{ avisos_sin_leer|pluralize }} confirmada{{ avisos_sin_leer|pluralize }} por el analista.</span>
+        <a class="alert-link ms-auto" href="{% url 'alertas:avisos' %}">Ver avisos</a></div>
+    {% endif %}
     {% for m in messages %}
       <div class="alert alert-{% if m.tags == 'error' %}danger{% else %}{{ m.tags }}{% endif %} py-2">{{ m }}</div>
     {% endfor %}

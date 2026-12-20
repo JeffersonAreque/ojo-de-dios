@@ -1,6 +1,9 @@
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.db import models, transaction
 from django.utils import timezone
+
+from .avisos import enviar_aviso_por_correo
 
 
 class AlertaYaRevisada(Exception):
@@ -87,6 +90,22 @@ class Alerta(models.Model):
             self.save(update_fields=["estado", "revisado_por", "fecha_revision", "comentario"])
             RevisionAlerta.objects.create(alerta=self, estado_anterior=actual.estado, estado_nuevo=nuevo,
                                           revisado_por=usuario, comentario=comentario, fecha=self.fecha_revision)
+            if nuevo == self.Estado.CONFIRMADA:
+                self._avisar_al_concesionario()
+
+    def _avisar_al_concesionario(self):
+        """RF-08: un aviso en el sistema para cada usuario de la concesionaria y un correo a quien tenga.
+
+        El correo sale solo si la transacción se confirma (on_commit): nunca se avisa de una decisión
+        que no quedó guardada. Si la alerta se vuelve a confirmar tras una corrección, el aviso se renueva.
+        """
+        destinatarios = list(get_user_model().objects.filter(
+            rol=get_user_model().Rol.CONCESIONARIO, concesionaria_id=self.concesion.concesionaria_id, is_active=True))
+        Aviso.objects.filter(alerta=self).delete()
+        Aviso.objects.bulk_create([Aviso(usuario=u, alerta=self) for u in destinatarios])
+        correos = [u.email for u in destinatarios if u.email]
+        if correos:
+            transaction.on_commit(lambda: enviar_aviso_por_correo(self, correos))
 
 
 class RevisionAlerta(models.Model):
@@ -107,3 +126,20 @@ class RevisionAlerta(models.Model):
 
     def __str__(self):
         return f"Alerta {self.alerta_id}: {self.estado_anterior} → {self.estado_nuevo}"
+
+
+class Aviso(models.Model):
+    """RF-08: aviso al concesionario de que el analista confirmó una alerta de su concesión."""
+
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="avisos")
+    alerta = models.ForeignKey(Alerta, on_delete=models.CASCADE, related_name="avisos")
+    creado = models.DateTimeField(default=timezone.now)
+    leido = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-creado"]
+        constraints = [models.UniqueConstraint(fields=["usuario", "alerta"], name="un_aviso_por_alerta_y_usuario")]
+        indexes = [models.Index(fields=["usuario", "leido"])]
+
+    def __str__(self):
+        return f"Aviso a {self.usuario} de la alerta {self.alerta_id}"

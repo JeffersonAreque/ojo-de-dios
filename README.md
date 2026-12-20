@@ -28,7 +28,7 @@ Técnico                     Sistema                              Analista      
   ├──────────────────────────►│ valida georreferenciación           │                          │
   │                           │ compara con el vuelo anterior (ExG) │                          │
   │                           │ crea alertas "pendientes"  ────────►│ revisa evidencia         │
-  │                           │                                     ├─ confirma ──────────────►│ ve la alerta en su mapa
+  │                           │                                     ├─ confirma ──────────────►│ aviso + correo; ve la alerta
   │                           │                                     └─ descarta (no notifica)  │ + historial / Excel
 ```
 
@@ -38,7 +38,7 @@ Técnico                     Sistema                              Analista      
 | Concesiones | Registro de concesionarias (RUC, plan SaaS) y concesiones con el polígono dibujado en el mapa; el área se calcula sola |
 | Vuelos | Registro del vuelo y de su imagen georreferenciada (JPG/PNG con límites, o GeoTIFF que se lee automáticamente) |
 | Análisis | Comparación entre dos fechas: índice de verdor ExG, pérdida de vegetación, zonas, área, tipo de cambio y gravedad |
-| Alertas | Revisión del analista (confirmar/descartar), mapa por gravedad, historial filtrable y exportación a Excel como evidencia |
+| Alertas | Revisión del analista (confirmar/descartar), aviso al concesionario en el sistema y por correo (RF-08), mapa por gravedad, historial filtrable y exportación a Excel como evidencia |
 
 ### Cómo funciona el análisis (`analisis/detector.py`)
 
@@ -201,7 +201,7 @@ herramientas/  scripts que no forman parte de la app (p. ej., descargar un par p
 - Análisis en una cola de tareas, fuera de la petición web (A3 en la auditoría).
 - Corregistro de las imágenes antes de compararlas, para tolerar desalineaciones.
 - Sincronización offline desde el campamento (cola local y envío por lotes)
-- Notificación por correo/SMS al confirmar una alerta (hoy el concesionario la ve al entrar al sistema)
+- SMS o WhatsApp al confirmar una alerta (hoy: aviso en el sistema y correo, RF-08)
 - Reporte PDF por rango de fechas (RF-005)
 - Zonas de aprovechamiento y reforestación dentro de la concesión (RF-004)
 - Modelo de segmentación entrenado con imágenes etiquetadas de la zona

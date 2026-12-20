@@ -36,7 +36,7 @@
     {% if user.es_analista and alerta.estado == "pendiente" %}
     <form method="post" class="tarjeta border-warning">{% csrf_token %}
       <h2 class="h6">Revisión del analista</h2>
-      <p class="small text-secondary">Revisa las imágenes. Si el cambio es una incursión real, confírmalo: la alerta pasa a ser visible para el concesionario cuando entre al sistema (no se le envía ningún aviso por correo ni mensaje). Si es sombra, nubosidad o error de imagen, descártalo.</p>
+      <p class="small text-secondary">Revisa las imágenes. Si el cambio es una incursión real, confírmalo: la alerta pasa a ser visible para el concesionario y se le avisa dentro del sistema y por correo (si tiene uno registrado). Si es sombra, nubosidad o error de imagen, descártalo.</p>
       <textarea name="comentario" class="form-control mb-2" rows="2" placeholder="Comentario (opcional)"></textarea>
       <div class="d-flex gap-2">
         <button name="decision" value="confirmar" class="btn btn-danger flex-fill"><i class="bi bi-check-lg"></i> Confirmar alerta</button>
