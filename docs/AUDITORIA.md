@@ -55,7 +55,10 @@ Cada etapa del plan de mejora actualiza esta tabla. Un hallazgo se marca como ce
 | M6 Autenticación débil (límite de intentos) | ✅ Cerrado | Etapa 1b | `LimiteDeIntentosTests`: límite por usuario y por IP, también en `/admin/login/`. MFA queda fuera de alcance |
 | M4 Revisión sin rastro ni bloqueo | ✅ Cerrado | Etapa 1b | `HistorialDeRevisionTests`: historial inmutable, `select_for_update` y correcciones con motivo |
 | M7 Ubicaciones enviadas a terceros | ✅ Cerrado | Etapa 1b | Medido en el navegador: 0 peticiones a Nominatim al abrir o mover el mapa; 1 solo al pulsar «¿Qué lugar es?» (no hay pruebas automáticas de JavaScript) |
-| Resto | Pendiente | Etapas 2 a 4 | — |
+| N1 Versiones de scripts a mano | ✅ Cerrado | Etapa 2a | `EstaticosYCacheTests`: nombres con hash de contenido (WhiteNoise + manifiesto) y versión del service worker derivada de ellos |
+| N3 Copias viejas en caché | ✅ Cerrado | Etapa 2a | Las páginas con sesión salen con `Cache-Control: no-store, private` |
+| §6 Contenedores y servidor de aplicación | ✅ Cerrado (sin worker) | Etapa 2a | `Dockerfile` (gunicorn, usuario sin privilegios), `docker-compose.yml` (PostgreSQL, migraciones, app) y job de CI que construye la imagen. La cola para análisis (A3) sigue pendiente |
+| Resto | Pendiente | Etapas 2b a 4 | — |
 
 **Corrección a M7:** el letrero que consultaba Nominatim solo existía en la pantalla *Nueva concesión*, que usa el analista, no en todos los mapas como decía la primera versión de esta auditoría.
 
@@ -65,9 +68,9 @@ Cada etapa del plan de mejora actualiza esta tabla. Un hallazgo se marca como ce
 
 | # | Hallazgo | Gravedad | Estado |
 |---|---|---|---|
-| N1 | Los scripts se versionan a mano (`mapa.js?v=7`). Si alguien olvida subir el número, los usuarios siguen ejecutando el código anterior. Ocurrió en la etapa 1b. | Media | Pendiente: etapa 2a (nombres con hash de contenido) |
+| N1 | Los scripts se versionan a mano (`mapa.js?v=7`). Si alguien olvida subir el número, los usuarios siguen ejecutando el código anterior. Ocurrió en la etapa 1b. | Media | ✅ Cerrado en la etapa 2a |
 | N2 | Un usuario con sesión iniciada que abre `/login/` ve una página vacía en lugar de ser redirigido. | Baja | Pendiente: etapa 4 |
-| N3 | En la prueba de M7, el navegador mostró la página vieja hasta que se desregistró el service worker. No se pudo reproducir de forma concluyente: falta revisar las cabeceras de caché de las páginas con sesión. | Media (sin confirmar) | Pendiente: etapa 2a |
+| N3 | En la prueba de M7, el navegador mostró la página vieja hasta que se desregistró el service worker. No se pudo reproducir de forma concluyente: falta revisar las cabeceras de caché de las páginas con sesión. | Media (sin confirmar) | ✅ Cerrado en la etapa 2a: la causa era el service worker, que servía `/static/` desde su caché con una versión fija |
 | N4 | SonarCloud estaba instalado en el repositorio, pero no lo documentaba ningún archivo del proyecto. La primera versión de la CI escondía un YAML inválido: GitHub no ejecutaba las pruebas y el resumen del PR igual se veía en verde. | Proceso | Corregido: antes de fusionar se verifica la ejecución del commit exacto |
 
 ---
@@ -338,15 +341,15 @@ El comentario de que "es la línea base contra la que se comparará la IA de la 
 
 | Área | Estado | Qué falta |
 |---|---|---|
-| CI | ❌ No existe | Un flujo de GitHub Actions con PostgreSQL: pruebas, cobertura mínima, `check --deploy`, `makemigrations --check`, linter y `pip-audit` |
-| Contenedores | ❌ No existe | `Dockerfile` (Python fijo y librerías de OpenCV) y `docker-compose` con app, PostgreSQL y un worker |
-| Servidor de aplicación | ❌ | gunicorn o uvicorn, `STATIC_ROOT` + WhiteNoise o servidor web, y una forma segura de servir `/media/` (C1) |
+| CI | ⚠️ Mínima desde la etapa 1a (pruebas, migraciones, collectstatic, imagen); el resto en la 2b | Un flujo de GitHub Actions con PostgreSQL: pruebas, cobertura mínima, `check --deploy`, `makemigrations --check`, linter y `pip-audit` |
+| Contenedores | ✅ Etapa 2a (falta el worker) | `Dockerfile` (Python fijo y librerías de OpenCV) y `docker-compose` con app, PostgreSQL y un worker |
+| Servidor de aplicación | ✅ Etapa 2a: gunicorn + WhiteNoise; `/media/` lo sirve Django con permisos (en producción real, `X-Accel-Redirect`) | gunicorn o uvicorn, `STATIC_ROOT` + WhiteNoise o servidor web, y una forma segura de servir `/media/` (C1) |
 | Configuración | ⚠️ | Configuración por entorno con valores seguros por defecto (C2) y las 6 advertencias de `check --deploy` resueltas |
 | Tareas en segundo plano | ❌ | Una cola para los análisis (A3) |
 | Almacenamiento | ❌ | Imágenes en S3 o similar con URL firmadas; hoy están en disco local, sin respaldo |
 | Observabilidad | ❌ | Logs estructurados, seguimiento de errores (Sentry o similar), un endpoint de salud y métricas de análisis (duración y zonas por análisis) |
 | Respaldos | ❌ | Copias de PostgreSQL y de las imágenes, con una restauración probada |
-| Dependencias | ⚠️ | Versiones fijas y archivo de bloqueo (M9) |
+| Dependencias | ✅ Etapa 1a | Versiones fijas y archivo de bloqueo (M9) |
 | Documentación | ⚠️ | Hay un buen README (solo para Windows), un modelo de datos, el guion de la demo y una guía de imágenes. Faltan: documento de arquitectura, decisiones registradas (ADR) como "por qué ExG y no NDVI" o "por qué no PostGIS", guía de despliegue y operación, y política de datos y privacidad |
 | Notificaciones | ❌ | Correo, WhatsApp o push al confirmar una alerta (A4) |
 

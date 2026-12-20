@@ -46,5 +46,16 @@ jobs:
         run: echo "SECRET_KEY=$(python -c 'import secrets; print(secrets.token_urlsafe(50))')" >> "$GITHUB_ENV"
       - name: Migraciones al dia
         run: python manage.py makemigrations --check --dry-run
+      - name: Archivos estaticos con hash (como en produccion)
+        run: python manage.py collectstatic --noinput
       - name: Pruebas
         run: python manage.py test --noinput
+
+  imagen:
+    name: Imagen Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construir la imagen (sin publicarla)
+        run: docker build -t ojo-de-dios:ci .

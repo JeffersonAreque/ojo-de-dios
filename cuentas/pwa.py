@@ -6,12 +6,13 @@
   reportes) siempre se piden al servidor: nunca se muestra información vieja como si fuera actual.
   Se sirve desde la raíz del sitio para poder controlar todas las páginas.
 """
+import hashlib
+import json
+
+from django.conf import settings
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.templatetags.static import static
-
-VERSION = "odd-v1"
-
 
 def manifest(request):
     return JsonResponse({
@@ -39,8 +40,13 @@ def service_worker(request):
         "vendor/bootstrap-icons/bootstrap-icons.min.css", "fonts/barlow-latin-400-normal.woff2",
         "fonts/barlow-latin-600-normal.woff2", "fonts/barlow-semi-condensed-latin-700-normal.woff2",
     )]
+    # La versión del caché sale de las URLs guardadas, que en producción llevan el hash del
+    # contenido: si cambia un archivo, cambia la versión y el celular descarta el caché anterior.
+    version = "odd-" + hashlib.sha256(repr(archivos).encode()).hexdigest()[:12]
     codigo = f"""
-const VERSION = "{VERSION}";
+const VERSION = "{version}";
+// En desarrollo los nombres no llevan hash: guardar el diseño dejaría JS y CSS viejos.
+const GUARDAR_DISENO = {json.dumps(not settings.DEBUG)};
 const ARCHIVOS = {archivos!r};
 self.addEventListener("install", (e) => {{
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ARCHIVOS.concat(["/sin-conexion/"]))));
@@ -56,7 +62,7 @@ self.addEventListener("fetch", (e) => {{
   if (e.request.mode === "navigate") {{
     // Paginas: siempre del servidor; sin internet, la pagina de aviso.
     e.respondWith(fetch(e.request).catch(() => caches.match("/sin-conexion/")));
-  }} else if (url.pathname.startsWith("/static/")) {{
+  }} else if (GUARDAR_DISENO && url.pathname.startsWith("/static/")) {{
     // Diseno: primero lo guardado, si no esta se descarga.
     e.respondWith(caches.match(e.request).then((r) => r || fetch(e.request)));
   }}
