@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block titulo %}Avisos{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div><h1>Avisos</h1>
+  <p>Alertas que el equipo de análisis confirmó en sus concesiones. También se envían por correo.</p></div>
+  {% if avisos_sin_leer %}
+  <form method="post">{% csrf_token %}
+    <button class="btn btn-outline-secondary"><i class="bi bi-check2-all"></i> Marcar todos como leídos</button>
+  </form>
+  {% endif %}
+</div>
+<div class="tarjeta p-0">
+  <ul class="list-group list-group-flush">
+  {% for aviso in avisos %}
+    {% with a=aviso.alerta %}
+    <li class="list-group-item d-flex align-items-center gap-3 {% if not aviso.leido %}fw-semibold{% endif %}">
+      <i class="bi {% if aviso.leido %}bi-bell text-secondary{% else %}bi-bell-fill text-warning{% endif %}" aria-hidden="true"></i>
+      <div class="flex-fill">
+        <a href="{% url 'alertas:detalle' a.pk %}" class="stretched-link text-reset text-decoration-none">
+          Alerta n.° {{ a.pk }}: {{ a.get_tipo_cambio_display|lower }} de {{ a.area_ha|floatformat:"2g" }} ha en {{ a.concesion.nombre }}</a>
+        <div class="small text-secondary fw-normal">Confirmada el {{ aviso.creado|date:"d/m/Y H:i" }} · {{ a.ubicacion_texto }}{% if not aviso.leido %} · <span class="text-warning-emphasis">sin leer</span>{% endif %}</div>
+      </div>
+      <span class="insignia g-{{ a.gravedad }}">{{ a.get_gravedad_display }}</span>
+    </li>
+    {% endwith %}
+  {% empty %}
+    <li class="list-group-item text-secondary">No tiene avisos. Cuando el analista confirme una alerta en sus concesiones, aparecerá aquí.</li>
+  {% endfor %}
+  </ul>
+</div>
+{% endblock %}

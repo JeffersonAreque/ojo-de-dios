@@ -93,6 +93,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "alertas.context_processors.pendientes",
+                "alertas.context_processors.avisos",
             ],
         },
     },
@@ -160,3 +161,15 @@ ANALISIS_MARGEN_M = float(os.getenv("ANALISIS_MARGEN_M", "500"))
 # Precio mensual de cada plan en soles (Guía 3: modelo de negocio).
 # Enterprise es "desde": se usa el precio base para estimar el ingreso.
 PRECIOS_PLAN = {"basico": 1500, "pro": 3000, "enterprise": 5500}
+
+# RF-08: correo al concesionario al confirmar una alerta. Por defecto se escribe en la consola del
+# servidor (sin servicios externos ni pagos). Para enviarlo de verdad basta con configurar SMTP:
+# EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend y EMAIL_HOST, EMAIL_PORT, etc.
+EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
+EMAIL_HOST = os.getenv("EMAIL_HOST", "localhost")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "25"))
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "") == "1"
+EMAIL_TIMEOUT = 10
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Ojo de Dios <alertas@ojo-de-dios.invalid>")

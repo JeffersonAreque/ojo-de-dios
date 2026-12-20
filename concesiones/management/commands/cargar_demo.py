@@ -53,12 +53,16 @@ class Command(BaseCommand):
             "admin": dict(rol=Usuario.Rol.ANALISTA, first_name="Administrador", is_superuser=True, is_staff=True),
             "analista": dict(rol=Usuario.Rol.ANALISTA, first_name="Ana", last_name="Analista"),
             "tecnico": dict(rol=Usuario.Rol.TECNICO, first_name="Tomás", last_name="Técnico"),
+            # El correo es de un dominio reservado (.example): en la demo el aviso sale por la consola.
             "cliente": dict(rol=Usuario.Rol.CONCESIONARIO, first_name="Carla", last_name="Concesionaria",
-                            concesionaria=empresa),
+                            concesionaria=empresa, email="carla@ecoturismo-tambopata.example"),
         }
         clave_admin = None
         for nombre, datos in usuarios.items():
             u, creado = Usuario.objects.get_or_create(username=nombre, defaults=datos)
+            if not u.email and datos.get("email"):  # bases de demo anteriores a RF-08
+                u.email = datos["email"]
+                u.save(update_fields=["email"])
             # El superusuario nunca conserva la clave pública de la demo, tampoco si viene de una base antigua.
             if u.is_superuser and (creado or u.check_password(CLAVE_DEMO)):
                 clave_admin = secrets.token_urlsafe(9)

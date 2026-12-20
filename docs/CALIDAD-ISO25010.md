@@ -16,9 +16,9 @@ Además, **SonarCloud** analiza cada PR. Ningún PR se fusiona sin todo en verde
 
 | Cifra | Valor |
 |---|---|
-| Pruebas automáticas | 116 (más las de RF-08 al fusionarse) |
+| Pruebas automáticas | 126 |
 | Cobertura de líneas | 94 % |
-| Hallazgos de la auditoría con código (C, A, M, B, N) | 31: 24 cerrados, 2 parciales (A4, A6) y 5 pendientes (A3, M5, B1, B2, B5). Ver `docs/AUDITORIA.md` |
+| Hallazgos de la auditoría con código (C, A, M, B, N) | 31: 25 cerrados, 1 parcial (A6) y 5 pendientes (A3, M5, B1, B2, B5). Ver `docs/AUDITORIA.md` |
 
 ## 1. Adecuación funcional (*functional suitability*)
 
@@ -26,7 +26,7 @@ Además, **SonarCloud** analiza cada PR. Ningún PR se fusiona sin todo en verde
 |---|---|---|
 | Completitud funcional | El flujo completo está probado: el técnico sube imágenes y analiza → el analista confirma o descarta → el concesionario ve, filtra y exporta (Excel y PDF). Lo cubren `alertas/tests.py` y `cuentas/tests.py`. | **A3:** el análisis corre dentro de la petición web, sin una cola de tareas. |
 | Corrección funcional | Hay 21 escenarios de robustez del detector con verdad de terreno (`analisis/test_robustez.py`). Las métricas de precisión, recall, F1 e IoU están en `docs/METRICAS-DETECTOR.md`: 0 alertas falsas por nube o temporada seca, frente a las 905 del detector original. Las hectáreas se miden en metros reales (`InvarianciaDeEscalaTests`: imagen ×1, ×3 y de dron dan las mismas zonas). | Desalineación de 2 px o más, trochas oscuras angostas, quemas reales (`docs/ROBUSTEZ.md`). **B1:** una zona que cruza el límite cuenta entera, según su centroide. |
-| Pertinencia funcional | La interfaz ya no promete una notificación que no existía (A4, `test_no_se_promete_una_notificacion_que_no_existe`). El PDF toma la resolución y la fuente de la imagen real, no de un texto fijo (M8). | — |
+| Pertinencia funcional | **RF-08:** al confirmar una alerta, el concesionario recibe un aviso en el sistema (contador y bandeja) y un correo (A4, `AvisosAlConcesionarioTests`). El PDF toma la resolución y la fuente de la imagen real, no de un texto fijo (M8). | — |
 
 ## 2. Eficiencia de desempeño (*performance efficiency*)
 
@@ -58,13 +58,13 @@ Además, **SonarCloud** analiza cada PR. Ningún PR se fusiona sin todo en verde
 | Ausencia de fallos | 116 pruebas en verde y cobertura mínima del 90 %. Se usó **prueba de mutación** manual en lo crítico: si se quita el aislamiento entre clientes, el filtro del Excel o el permiso de archivos, falla al menos una prueba (A1). |
 | Disponibilidad | *Healthchecks* de Docker para la web y la base de datos; gunicorn como servidor WSGI (A5). |
 | Tolerancia a fallos | Si la nube tapa una zona, el detector no afirma nada sobre ella: la informa como «tapada». Las zonas sin datos (*nodata*) se excluyen. Si una imagen no trae georreferencia ni se completan sus cuatro límites, se rechaza con un mensaje en lugar de adivinar (`vuelos/forms.py`). Las imágenes rotadas también se rechazan (M3). |
-| Recuperabilidad | Los datos viven en PostgreSQL, en un volumen de Docker. Las revisiones tienen historial inmutable (M4). |
+| Recuperabilidad | Los datos viven en PostgreSQL, en un volumen de Docker. Las revisiones tienen historial inmutable (M4). Si el servidor de correo falla, la confirmación y el aviso dentro del sistema se guardan igual y el error queda registrado (RF-08). |
 
 ## 6. Seguridad (*security*)
 
 | Subcaracterística | Evidencia |
 |---|---|
-| Confidencialidad | Aislamiento por concesionaria en cada consulta, mediante funciones `*_visibles` en los `selectores.py`. `AislamientoEntreClientesTests` usa dos empresas completas: lo ajeno da 404. Los archivos se sirven por una vista con permisos y nombres UUID (C1). Las páginas con sesión salen con `Cache-Control: no-store` (N3). |
+| Confidencialidad | Los avisos de RF-08 son por usuario y se filtran también por `alertas_visibles`; cada correo va a un solo destinatario. Aislamiento por concesionaria en cada consulta, mediante funciones `*_visibles` en los `selectores.py`. `AislamientoEntreClientesTests` usa dos empresas completas: lo ajeno da 404. Los archivos se sirven por una vista con permisos y nombres UUID (C1). Las páginas con sesión salen con `Cache-Control: no-store` (N3). |
 | Integridad | CSRF de Django; consultas siempre mediante el ORM (sin SQL armado a mano); `select_for_update` al revisar (M4); todo texto de usuario se escapa en el PDF (N5). |
 | No repudio | `RevisionAlerta` guarda quién confirmó, descartó o corrigió, cuándo y por qué. Es inmutable. |
 | Responsabilidad | Los roles separan funciones: el técnico analiza, el analista decide, el cliente consulta. Se prueba con 403/404 en cada vista. |
