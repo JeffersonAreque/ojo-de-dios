@@ -23,7 +23,6 @@ from openpyxl import load_workbook
 
 from alertas.models import Alerta
 from analisis.comparador import preparar_comparacion
-from analisis.models import Analisis
 from analisis.servicio import ejecutar_analisis
 from analisis.sintetico import generar_par
 from concesiones.models import Concesion, Concesionaria
@@ -48,7 +47,7 @@ def crear_cliente_completo(ruc, razon_social, usuario, limite, codigo):
                    este=caja["este"] + 0.0015, oeste=caja["oeste"] - 0.0015)
     tecnico = Usuario.objects.get(username="tecnico")
     imagenes = []
-    for fecha, img in zip([date(2026, 8, 1), date(2026, 10, 1)], generar_par(300, 300)):
+    for fecha, img in zip([date(2026, 8, 1), date(2026, 10, 1)], generar_par(300, 300), strict=True):
         vuelo = Vuelo.objects.create(concesion=concesion, operador=tecnico, fecha_vuelo=fecha)
         imagen = Imagen(vuelo=vuelo, ancho_px=300, alto_px=300, **limites)
         imagen.archivo.save(f"{usuario}.png", ContentFile(cv2.imencode(".png", img)[1].tobytes()), save=True)
@@ -186,6 +185,19 @@ class AislamientoEntreClientesTests(TestCase):
         self.assertNotIn("cliente_b", nombre)
 
 
+class RutaDeRecortesTests(TestCase):
+    """B4: comparador, reporte PDF y vista de archivos comparten una sola definición de la ruta."""
+
+    def test_la_vista_de_archivos_reconoce_los_recortes_del_comparador(self):
+        from analisis.comparador import ruta_recorte
+
+        from .archivos import RECORTE_COMPARADOR
+        for cual in ("antes", "despues"):
+            coincide = RECORTE_COMPARADOR.match(ruta_recorte(42, cual))
+            self.assertIsNotNone(coincide, cual)
+            self.assertEqual(coincide.group(1), "42")
+
+
 @override_settings(MEDIA_ROOT=MEDIA_TEMPORAL, DEMO_HABILITADA=True)
 class EntradasMalformadasTests(TestCase):
     """Un parametro ?concesion= que no es un numero se ignora en lugar de causar un error 500."""
@@ -261,6 +273,25 @@ class ConfiguracionSeguraTests(TestCase):
         self.assertGreaterEqual(len(clave), 50, r.stderr)
         codigo = (settings.BASE_DIR / "config" / "settings.py").read_text(encoding="utf-8")
         self.assertNotIn(clave, codigo)
+
+    def check_deploy(self, **entorno):
+        env = {k: v for k, v in os.environ.items() if k not in ("DEBUG", "SECRET_KEY", "HTTPS")}
+        env.update(entorno, OJO_SIN_DOTENV="1", SECRET_KEY="clave-de-prueba-" + "k" * 50)
+        return subprocess.run([sys.executable, "manage.py", "check", "--deploy", "--fail-level", "WARNING"],
+                              cwd=settings.BASE_DIR, env=env, capture_output=True, text=True)
+
+    def test_produccion_pasa_check_deploy_sin_advertencias(self):
+        r = self.check_deploy()
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_sin_https_solo_si_se_pide_explicitamente(self):
+        # Para docker compose en una computadora: HTTPS=0 apaga las cookies seguras y la redirección.
+        r = subprocess.run(
+            [sys.executable, "-c", "import config.settings as s; print(s.SESSION_COOKIE_SECURE, s.SECURE_SSL_REDIRECT)"],
+            cwd=settings.BASE_DIR, capture_output=True, text=True,
+            env={**{k: v for k, v in os.environ.items() if k != "DEBUG"}, "OJO_SIN_DOTENV": "1",
+                 "SECRET_KEY": "x" * 50, "HTTPS": "0"})
+        self.assertEqual(r.stdout.strip(), "False False", r.stderr)
 
 
 # Hasher rapido: aqui se prueba el contador de intentos, no el algoritmo de la contraseña.
@@ -398,7 +429,9 @@ class EstaticosYCacheTests(TestCase):
         uno = self.client.get("/sw.js").content.decode()
         with mock.patch.object(pwa, "static", lambda ruta: f"/static/{ruta}?otro-contenido"):
             otro = self.client.get("/sw.js").content.decode()
-        version = lambda codigo: codigo.split('const VERSION = "')[1].split('"')[0]
+        def version(codigo):
+            return codigo.split('const VERSION = "')[1].split('"')[0]
+
         self.assertNotEqual(version(uno), version(otro))
 
     def test_las_paginas_con_sesion_no_quedan_en_cache(self):

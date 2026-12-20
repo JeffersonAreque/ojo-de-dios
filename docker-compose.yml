@@ -18,6 +18,7 @@ x-app: &app
     DB_USER: ojodedios
     DB_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD}
     ALLOWED_HOSTS: localhost,127.0.0.1
+    HTTPS: "0"  # en una computadora no hay certificado; un servidor real debe dejarlo activo
   volumes:
     - media:/app/media
 

@@ -33,6 +33,22 @@ if DEBUG and os.getenv("TUNEL_CLOUDFLARE") == "1":
     ALLOWED_HOSTS += [".trycloudflare.com"]
     CSRF_TRUSTED_ORIGINS = ["https://*.trycloudflare.com"]
 
+# HTTPS en produccion: cookies solo por HTTPS, redireccion de http a https y HSTS.
+# HTTPS=0 lo apaga a proposito (docker compose en una computadora, sin certificado).
+HTTPS = not DEBUG and os.getenv("HTTPS", "1") != "0"
+SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = SECURE_SSL_REDIRECT = HTTPS
+if HTTPS:
+    SECURE_HSTS_SECONDS = int(os.getenv("HSTS_SEGUNDOS", str(60 * 60 * 24 * 365)))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+# Detras de un proxy que termina el HTTPS (nginx, Caddy, balanceador), Django recibe http: esta
+# cabecera le dice que el pedido original era seguro. Activarla solo si el proxy la sobrescribe.
+if os.getenv("PROXY_HTTPS") == "1":
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+# security.W021 pide HSTS "preload": es una inscripcion manual y dificil de revertir en
+# hstspreload.org, que decide el dueno del dominio, no la configuracion por defecto.
+SILENCED_SYSTEM_CHECKS = ["security.W021"]
+TEST_RUNNER = "config.pruebas.Ejecutor"
+
 # Los datos de demostracion (usuarios con clave conocida) solo se cargan en desarrollo.
 DEMO_HABILITADA = DEBUG
 
