@@ -63,7 +63,9 @@ Cada etapa del plan de mejora actualiza esta tabla. Un hallazgo se marca como ce
 | B7 Sin linter | ✅ Cerrado | Etapa 2b | ruff con reglas explícitas en `pyproject.toml` (líneas de 140), en la CI |
 | §6 Configuración (`check --deploy`) | ✅ Cerrado | Etapa 2b | 0 advertencias: HSTS, redirección SSL y cookies seguras por defecto fuera de desarrollo; `HTTPS=0` solo a propósito. Se silencia W021 (inscripción HSTS preload, decisión del dueño del dominio) |
 | §6 CI | ✅ Cerrado | Etapa 2b | Pruebas con cobertura mínima del 90 %, `check --deploy`, migraciones, ruff, pip-audit e imagen Docker |
-| Resto | Pendiente | Etapas 3 y 4 | — |
+| M2 Parámetros en píxeles | ✅ Cerrado | Etapa 3a | Escalas en metros y resolución de trabajo de 1 m; `InvarianciaDeEscalaTests` (×1, ×3 y dron dan las mismas zonas) |
+| §4 Robustez del detector | ⚠️ Medida y protegida | Etapa 3a | 11 escenarios en `analisis/test_robustez.py` y `docs/ROBUSTEZ.md`. Nube y temporada seca siguen fallando (`expectedFailure`) hasta la etapa 3b |
+| Resto | Pendiente | Etapas 3b y 4 | — |
 
 **Corrección a M7:** el letrero que consultaba Nominatim solo existía en la pantalla *Nueva concesión*, que usa el analista, no en todos los mapas como decía la primera versión de esta auditoría.
 
