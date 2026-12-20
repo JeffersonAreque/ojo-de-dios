@@ -15,6 +15,7 @@ Curso: Formulación y Evaluación de Proyectos de TI (UNAMAD, 2026).
 - [Arquitectura](docs/ARQUITECTURA.md)
 - [Decisiones registradas (ADR)](docs/adr/)
 - [Robustez del detector](docs/ROBUSTEZ.md), con pruebas sintéticas y con Sentinel-2 real
+- [Métricas del detector](docs/METRICAS-DETECTOR.md): precisión, recall, F1 e IoU del original y del actual, y qué tendría que superar un modelo de ML
 - [Auditoría y estado de cada hallazgo](docs/AUDITORIA.md)
 - [De dónde salen las imágenes y sus licencias](docs/IMAGENES-Y-LICENCIAS.md)
 
