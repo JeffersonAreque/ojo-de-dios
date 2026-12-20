@@ -159,3 +159,84 @@ class FlujoAlertasTests(TestCase):
         sw = self.client.get(reverse("service_worker"))
         self.assertEqual(sw["Content-Type"], "application/javascript")
         self.assertEqual(self.client.get(reverse("sin_conexion")).status_code, 200)
+
+
+@override_settings(MEDIA_ROOT=MEDIA_TEMPORAL, DEMO_HABILITADA=True)
+class HistorialDeRevisionTests(TestCase):
+    """M4: cada decisión del analista queda registrada, no se pisa y se puede corregir dejando rastro."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("cargar_demo", "--analizar", stdout=StringIO())
+
+    def setUp(self):
+        self.analista = Usuario.objects.get(username="analista")
+        self.alerta = Alerta.objects.first()
+
+    def test_cada_decision_queda_en_el_historial(self):
+        self.alerta.revisar(self.analista, confirmar=True, comentario="Claro nuevo visible")
+        revision = self.alerta.revisiones.get()
+        self.assertEqual((revision.estado_nuevo, revision.revisado_por, revision.comentario),
+                         (Alerta.Estado.CONFIRMADA, self.analista, "Claro nuevo visible"))
+        self.assertEqual(revision.estado_anterior, Alerta.Estado.PENDIENTE)
+
+    def test_dos_analistas_no_pueden_decidir_la_misma_alerta_a_la_vez(self):
+        from alertas.models import AlertaYaRevisada
+        copia_de_otro_analista = Alerta.objects.get(pk=self.alerta.pk)  # abrió la página antes
+        self.alerta.revisar(self.analista, confirmar=True)
+        with self.assertRaises(AlertaYaRevisada):
+            copia_de_otro_analista.revisar(self.analista, confirmar=False)
+        self.alerta.refresh_from_db()
+        self.assertEqual(self.alerta.estado, Alerta.Estado.CONFIRMADA)
+        self.assertEqual(self.alerta.revisiones.count(), 1)
+
+    def test_corregir_exige_un_comentario(self):
+        self.alerta.revisar(self.analista, confirmar=True)
+        self.client.force_login(self.analista)
+        self.client.post(reverse("alertas:detalle", args=[self.alerta.pk]), {"accion": "corregir", "comentario": " ",
+                                                                          "estado_visto": "confirmada"})
+        self.alerta.refresh_from_db()
+        self.assertEqual(self.alerta.estado, Alerta.Estado.CONFIRMADA)
+
+    def test_una_correccion_cambia_el_estado_y_conserva_la_decision_anterior(self):
+        self.alerta.revisar(self.analista, confirmar=True)
+        self.client.force_login(self.analista)
+        self.client.post(reverse("alertas:detalle", args=[self.alerta.pk]),
+                         {"accion": "corregir", "comentario": "Era la sombra de una nube", "estado_visto": "confirmada"})
+        self.alerta.refresh_from_db()
+        self.assertEqual(self.alerta.estado, Alerta.Estado.DESCARTADA)
+        self.assertEqual(list(self.alerta.revisiones.order_by("fecha").values_list("estado_nuevo", flat=True)),
+                         [Alerta.Estado.CONFIRMADA, Alerta.Estado.DESCARTADA])
+
+    def test_una_correccion_sobre_un_estado_que_ya_cambio_se_rechaza(self):
+        from alertas.models import AlertaYaRevisada
+        self.alerta.revisar(self.analista, confirmar=True)
+        self.alerta.corregir(self.analista, "Primera corrección", estado_visto=Alerta.Estado.CONFIRMADA)
+        with self.assertRaises(AlertaYaRevisada):  # el segundo analista vio "confirmada", que ya no es cierto
+            self.alerta.corregir(self.analista, "Segunda corrección", estado_visto=Alerta.Estado.CONFIRMADA)
+        self.assertEqual(self.alerta.revisiones.count(), 2)
+
+    def test_el_tecnico_no_puede_corregir(self):
+        self.alerta.revisar(self.analista, confirmar=True)
+        self.client.force_login(Usuario.objects.get(username="tecnico"))
+        r = self.client.post(reverse("alertas:detalle", args=[self.alerta.pk]),
+                             {"accion": "corregir", "comentario": "x"})
+        self.assertEqual(r.status_code, 403)
+
+    def test_el_historial_se_muestra_al_personal_y_no_al_cliente(self):
+        self.alerta.revisar(self.analista, confirmar=True)
+        url = reverse("alertas:detalle", args=[self.alerta.pk])
+        self.client.force_login(self.analista)
+        self.assertContains(self.client.get(url), "Historial de revisión")
+        self.client.force_login(Usuario.objects.get(username="cliente"))
+        self.assertNotContains(self.client.get(url), "Historial de revisión")
+
+    def test_el_admin_no_puede_cambiar_la_decision_sin_dejar_rastro(self):
+        from django.contrib import admin as admin_site
+        from django.test import RequestFactory
+        modelo_admin = admin_site.site._registry[Alerta]
+        request = RequestFactory().get("/")
+        request.user = Usuario.objects.create_superuser("jefe2", "", "x")
+        campos = modelo_admin.get_readonly_fields(request, self.alerta)
+        for campo in ("estado", "revisado_por", "fecha_revision", "comentario"):
+            self.assertIn(campo, campos)

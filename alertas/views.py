@@ -10,7 +10,7 @@ from openpyxl.utils import get_column_letter
 
 from cuentas.permisos import concesiones_visibles
 
-from .models import Alerta
+from .models import Alerta, AlertaYaRevisada
 
 
 def alertas_visibles(usuario):
@@ -73,13 +73,23 @@ def detalle(request, pk):
     if request.method == "POST":
         if not request.user.es_analista:
             raise PermissionDenied
-        if alerta.estado != Alerta.Estado.PENDIENTE:
-            messages.warning(request, "Esta alerta ya fue revisada.")
-        else:
+        comentario = request.POST.get("comentario", "").strip()
+        try:
+            if request.POST.get("accion") == "corregir":
+                if not comentario:
+                    messages.error(request, "Para corregir una decisión escribe el motivo.")
+                else:
+                    alerta.corregir(request.user, comentario, estado_visto=request.POST.get("estado_visto"))
+                    messages.success(request, f"Decisión corregida: la alerta ahora está {alerta.get_estado_display().lower()}.")
+                return redirect("alertas:detalle", pk=alerta.pk)
             confirmar = request.POST.get("decision") == "confirmar"
-            alerta.revisar(request.user, confirmar, request.POST.get("comentario", "").strip())
+            alerta.revisar(request.user, confirmar, comentario)
             messages.success(request, "Alerta confirmada y visible para el concesionario." if confirmar
                              else "Detección descartada; no se notifica al concesionario.")
+        except AlertaYaRevisada:
+            messages.warning(request, "Otro analista revisó esta alerta mientras la tenías abierta. "
+                                      "Revisa su decisión antes de cambiarla.")
+            return redirect("alertas:detalle", pk=alerta.pk)
         siguiente = (
             alertas_visibles(request.user)
             .filter(estado=Alerta.Estado.PENDIENTE, analisis=alerta.analisis)
@@ -92,6 +102,8 @@ def detalle(request, pk):
     a = alerta.analisis
     return render(request, "alertas/detalle.html", {
         "alerta": alerta,
+        # El historial (descartes, correcciones y sus motivos) es interno: el cliente no lo ve.
+        "revisiones": [] if request.user.es_concesionario else alerta.revisiones.select_related("revisado_por"),
         "mapa_concesiones": [{"id": c.pk, "nombre": c.nombre, "limite": c.limite}],
         "mapa_alertas": alertas_geojson([alerta]),
         "mapa_imagenes": [

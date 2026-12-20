@@ -1,5 +1,6 @@
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.utils import timezone
 
 
 class Usuario(AbstractUser):
@@ -33,3 +34,25 @@ class Usuario(AbstractUser):
     @property
     def es_concesionario(self):
         return self.rol == self.Rol.CONCESIONARIO and not self.is_superuser
+
+
+class IntentoAcceso(models.Model):
+    """Cada intento de inicio de sesion, exitoso o fallido (limite de intentos y auditoria).
+
+    Guarda el usuario TAL COMO SE ESCRIBIO (exista o no) y la IP: son datos personales,
+    por eso se borran solos a los 30 dias (cuentas/acceso.py).
+    """
+
+    usuario = models.CharField(max_length=150, db_index=True)
+    ip = models.GenericIPAddressField(null=True, blank=True, db_index=True)
+    exito = models.BooleanField(default=False)
+    creado = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        db_table = "intento_acceso"
+        ordering = ["-creado"]
+        verbose_name = "intento de acceso"
+        verbose_name_plural = "intentos de acceso"
+
+    def __str__(self):
+        return f"{self.usuario} · {'correcto' if self.exito else 'fallido'} · {self.creado:%d/%m/%Y %H:%M}"

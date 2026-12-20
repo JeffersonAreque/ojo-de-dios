@@ -1,6 +1,10 @@
 from django.conf import settings
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
+
+
+class AlertaYaRevisada(Exception):
+    """El estado de la alerta cambió desde que el analista la abrió (otro analista decidió antes)."""
 
 
 class Alerta(models.Model):
@@ -56,8 +60,50 @@ class Alerta(models.Model):
         return "Dentro de la concesión" if self.dentro_concesion else "Perímetro (zona de amortiguamiento)"
 
     def revisar(self, usuario, confirmar, comentario=""):
-        self.estado = self.Estado.CONFIRMADA if confirmar else self.Estado.DESCARTADA
-        self.revisado_por = usuario
-        self.fecha_revision = timezone.now()
-        self.comentario = comentario
-        self.save(update_fields=["estado", "revisado_por", "fecha_revision", "comentario"])
+        """Primera decisión del analista sobre una alerta pendiente."""
+        nuevo = self.Estado.CONFIRMADA if confirmar else self.Estado.DESCARTADA
+        self._decidir(usuario, nuevo, comentario, estado_visto=self.Estado.PENDIENTE)
+
+    def corregir(self, usuario, comentario, estado_visto):
+        """Invierte una decisión ya tomada (confirmada <-> descartada). El motivo es obligatorio."""
+        if not comentario.strip():
+            raise ValueError("Una corrección necesita un motivo.")
+        if estado_visto == self.Estado.PENDIENTE:
+            raise AlertaYaRevisada  # una alerta pendiente se revisa, no se corrige
+        nuevo = self.Estado.DESCARTADA if estado_visto == self.Estado.CONFIRMADA else self.Estado.CONFIRMADA
+        self._decidir(usuario, nuevo, comentario.strip(), estado_visto=estado_visto)
+
+    def _decidir(self, usuario, nuevo, comentario, estado_visto):
+        # select_for_update bloquea la fila hasta el final de la transacción: si dos analistas
+        # deciden a la vez, el segundo espera y luego ve el estado ya cambiado.
+        with transaction.atomic():
+            actual = Alerta.objects.select_for_update().get(pk=self.pk)
+            if actual.estado != estado_visto:
+                raise AlertaYaRevisada
+            self.estado = nuevo
+            self.revisado_por = usuario
+            self.fecha_revision = timezone.now()
+            self.comentario = comentario
+            self.save(update_fields=["estado", "revisado_por", "fecha_revision", "comentario"])
+            RevisionAlerta.objects.create(alerta=self, estado_anterior=actual.estado, estado_nuevo=nuevo,
+                                          revisado_por=usuario, comentario=comentario, fecha=self.fecha_revision)
+
+
+class RevisionAlerta(models.Model):
+    """Historial inmutable de las decisiones sobre una alerta (quién, cuándo, de qué estado a cuál y por qué)."""
+
+    alerta = models.ForeignKey(Alerta, on_delete=models.CASCADE, related_name="revisiones")
+    estado_anterior = models.CharField(max_length=20, choices=Alerta.Estado.choices)
+    estado_nuevo = models.CharField(max_length=20, choices=Alerta.Estado.choices)
+    revisado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    comentario = models.TextField(blank=True)
+    fecha = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "revision_alerta"
+        ordering = ["fecha"]
+        verbose_name = "revisión de alerta"
+        verbose_name_plural = "revisiones de alertas"
+
+    def __str__(self):
+        return f"Alerta {self.alerta_id}: {self.estado_anterior} → {self.estado_nuevo}"

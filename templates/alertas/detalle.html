@@ -44,6 +44,33 @@
       </div>
     </form>
     {% endif %}
+
+    {% if user.es_analista and alerta.estado != "pendiente" %}
+    <form method="post" class="tarjeta mb-3">{% csrf_token %}
+      <h2 class="h6">Corregir la decisión</h2>
+      <p class="small text-secondary">Si la decisión fue un error, cámbiala aquí. El motivo es obligatorio y queda en el historial.</p>
+      <input type="hidden" name="accion" value="corregir">
+      <input type="hidden" name="estado_visto" value="{{ alerta.estado }}">
+      <label class="visually-hidden" for="motivo-correccion">Motivo de la corrección</label>
+      <textarea id="motivo-correccion" name="comentario" class="form-control mb-2" rows="2" required placeholder="Motivo de la corrección"></textarea>
+      <button class="btn btn-outline-secondary w-100">
+        {% if alerta.estado == "confirmada" %}<i class="bi bi-x-lg"></i> Cambiar a descartada{% else %}<i class="bi bi-check-lg"></i> Cambiar a confirmada{% endif %}
+      </button>
+    </form>
+    {% endif %}
+
+    {% if revisiones %}
+    <div class="tarjeta">
+      <h2 class="h6">Historial de revisión</h2>
+      <ol class="list-unstyled small mb-0">
+        {% for r in revisiones %}
+        <li class="mb-2"><strong>{{ r.get_estado_anterior_display }} → {{ r.get_estado_nuevo_display }}</strong>
+          · {{ r.revisado_por.get_full_name|default:r.revisado_por.username }} · {{ r.fecha|date:"d/m/Y H:i" }}
+          {% if r.comentario %}<br><span class="text-secondary">{{ r.comentario }}</span>{% endif %}</li>
+        {% endfor %}
+      </ol>
+    </div>
+    {% endif %}
   </div>
 </div>
 {{ mapa_concesiones|json_script:"mapa-concesiones" }}
