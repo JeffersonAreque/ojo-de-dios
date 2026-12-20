@@ -7,6 +7,7 @@ mismo contenido.
 import hashlib
 import math
 from dataclasses import dataclass, field
+from xml.sax.saxutils import escape
 
 from django.conf import settings
 from django.utils import timezone
@@ -29,8 +30,17 @@ def mes(fecha):
     return f"{MESES[fecha.month - 1]} de {fecha.year}"
 
 
+def texto(valor):
+    """Dato escrito por un usuario, listo para un Paragraph de ReportLab.
+
+    ReportLab interpreta marcado (<b>, <img src=...>): sin escapar, un "<" rompe el PDF y un
+    <img> hace que el servidor pida una URL ajena. Todo campo de formulario pasa por aqui.
+    """
+    return escape(str(valor))
+
+
 def nombre(usuario):
-    return (usuario.get_full_name() or usuario.username) if usuario else "—"
+    return texto(usuario.get_full_name() or usuario.username) if usuario else "—"
 
 
 def a_utm(lat, lon):
@@ -153,13 +163,13 @@ def _redactar(inf):
     fa, fd = inf.fecha_antes, inf.fecha_despues
     margen = int(settings.ANALISIS_MARGEN_M)
 
-    inf.objetivo = (f"Detectar y cuantificar la pérdida de cobertura forestal en la {c.nombre} y en su franja de "
+    inf.objetivo = (f"Detectar y cuantificar la pérdida de cobertura forestal en la {texto(c.nombre)} y en su franja de "
                     f"vigilancia de {margen} m, entre {mes(fa)} y {mes(fd)}.")
 
     imagen = a.imagen_despues
     # Solo lo que consta en los datos: la fuente registrada en el vuelo y la resolución que sale
     # de la georreferencia (M8: antes se afirmaba "Sentinel-2, 10 m" para toda imagen satelital).
-    detalle_fuente = f" ({imagen.vuelo.dron})" if imagen.vuelo.dron else ""
+    detalle_fuente = f" ({texto(imagen.vuelo.dron)})" if imagen.vuelo.dron else ""
     resolucion = imagen.resolucion_m
     if resolucion is None:
         texto_resolucion = "No registrada"

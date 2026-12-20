@@ -156,6 +156,28 @@ class FlujoAlertasTests(TestCase):
         _, metodo = self.preparar_informe_satelital("Sentinel-2 L2A")
         self.assertIn("Sentinel-2 L2A", metodo["Fuente de imágenes"])
 
+    def test_el_pdf_trata_como_texto_lo_que_escriben_los_usuarios(self):
+        # ReportLab interpreta marcado: un "<" suelto rompía el PDF y un <img> haría que el
+        # servidor pidiera una URL ajena. Todo campo de formulario debe llegar como texto.
+        from analisis.models import Analisis
+        analisis = Analisis.objects.first()
+        Alerta.objects.filter(analisis=analisis).first().revisar(Usuario.objects.get(username="analista"), confirmar=True)
+        malicioso = "<img src='http://127.0.0.1:9/x'/><b>a&b"  # cabe en los campos de 50 caracteres
+        concesion = analisis.concesion
+        concesion.nombre = concesion.codigo_contrato = concesion.sector = malicioso
+        concesion.save()
+        concesion.concesionaria.razon_social = malicioso
+        concesion.concesionaria.save()
+        vuelo = analisis.imagen_despues.vuelo
+        vuelo.dron = malicioso
+        vuelo.save()
+        Usuario.objects.filter(username="analista").update(first_name=malicioso)
+        self.entrar("cliente")
+        for formato in ("resumen", "tecnico"):
+            respuesta = self.client.get(reverse("concesiones:reporte", args=[concesion.pk]), {"formato": formato})
+            self.assertEqual(respuesta.status_code, 200, formato)
+            self.assertTrue(respuesta.content.startswith(b"%PDF"), formato)
+
     def test_no_se_repite_un_analisis_de_las_mismas_fechas(self):
         from analisis.forms import AnalisisForm
         from analisis.models import Analisis
