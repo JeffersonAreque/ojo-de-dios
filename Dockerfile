@@ -13,7 +13,16 @@ WORKDIR /app
 COPY requirements.lock .
 RUN pip install --require-hashes --only-binary ":all:" -r requirements.lock
 
-COPY . .
+# Solo lo que la app necesita, carpeta por carpeta (nada de .env, .git ni datos locales).
+COPY manage.py ./
+COPY config ./config
+COPY cuentas ./cuentas
+COPY concesiones ./concesiones
+COPY vuelos ./vuelos
+COPY analisis ./analisis
+COPY alertas ./alertas
+COPY templates ./templates
+COPY static ./static
 
 # Estáticos con el hash del contenido en el nombre. settings exige SECRET_KEY sin DEBUG:
 # aquí se usa una clave aleatoria de un solo uso que no queda en la imagen.
