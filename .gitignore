@@ -17,3 +17,7 @@ Thumbs.db
 
 # clave secreta generada para desarrollo (config/settings.py)
 .clave-desarrollo
+
+# reportes de cobertura
+.coverage
+htmlcov/

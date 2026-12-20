@@ -30,4 +30,4 @@ class ConcesionForm(EstiloBootstrap, forms.ModelForm):
             coords = json.loads(valor) if isinstance(valor, str) else valor
             return validar_poligono(coords)
         except (ValueError, TypeError, IndexError) as e:
-            raise forms.ValidationError(f"Límite no válido: {e}")
+            raise forms.ValidationError(f"Límite no válido: {e}") from e

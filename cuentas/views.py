@@ -1,11 +1,11 @@
-import json
 
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
 from django.shortcuts import render
 
+from alertas.mapa import alertas_geojson
 from alertas.models import Alerta
-from alertas.views import alertas_visibles, alertas_geojson
+from alertas.selectores import alertas_visibles
 from vuelos.models import Vuelo
 
 from .negocio import resumen_negocio
@@ -25,7 +25,8 @@ def inicio(request):
         "concesiones": concesiones,
         "total_vuelos": Vuelo.objects.filter(concesion__in=concesiones).count(),
         "conteo": conteo,
-        "recientes": alertas.select_related("concesion", "analisis__imagen_despues__vuelo").order_by("-analisis__ejecutado", "-area_m2")[:6],
+        "recientes": (alertas.select_related("concesion", "analisis__imagen_despues__vuelo")
+                      .order_by("-analisis__ejecutado", "-area_m2")[:6]),
         "mapa_concesiones": [
             {"id": c.pk, "nombre": c.nombre, "limite": c.limite} for c in concesiones
         ],

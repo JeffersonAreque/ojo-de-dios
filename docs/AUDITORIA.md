@@ -58,7 +58,12 @@ Cada etapa del plan de mejora actualiza esta tabla. Un hallazgo se marca como ce
 | N1 Versiones de scripts a mano | ✅ Cerrado | Etapa 2a | `EstaticosYCacheTests`: nombres con hash de contenido (WhiteNoise + manifiesto) y versión del service worker derivada de ellos |
 | N3 Copias viejas en caché | ✅ Cerrado | Etapa 2a | Las páginas con sesión salen con `Cache-Control: no-store, private` |
 | §6 Contenedores y servidor de aplicación | ✅ Cerrado (sin worker) | Etapa 2a | `Dockerfile` (gunicorn, usuario sin privilegios), `docker-compose.yml` (PostgreSQL, migraciones, app) y job de CI que construye la imagen. La cola para análisis (A3) sigue pendiente |
-| Resto | Pendiente | Etapas 2b a 4 | — |
+| B3 Consultas en `views.py` importadas entre apps | ✅ Cerrado | Etapa 2b | `selectores.py` en alertas, análisis y vuelos; `alertas/mapa.py` para el GeoJSON. Ninguna app importa vistas de otra |
+| B4 Ruta de recortes construida a mano | ✅ Cerrado | Etapa 2b | `ruta_recorte()` en el comparador, usada por el PDF, la vista de archivos y `preparar_demo`; prueba de contrato `RutaDeRecortesTests` |
+| B7 Sin linter | ✅ Cerrado | Etapa 2b | ruff con reglas explícitas en `pyproject.toml` (líneas de 140), en la CI |
+| §6 Configuración (`check --deploy`) | ✅ Cerrado | Etapa 2b | 0 advertencias: HSTS, redirección SSL y cookies seguras por defecto fuera de desarrollo; `HTTPS=0` solo a propósito. Se silencia W021 (inscripción HSTS preload, decisión del dueño del dominio) |
+| §6 CI | ✅ Cerrado | Etapa 2b | Pruebas con cobertura mínima del 90 %, `check --deploy`, migraciones, ruff, pip-audit e imagen Docker |
+| Resto | Pendiente | Etapas 3 y 4 | — |
 
 **Corrección a M7:** el letrero que consultaba Nominatim solo existía en la pantalla *Nueva concesión*, que usa el analista, no en todos los mapas como decía la primera versión de esta auditoría.
 
@@ -341,10 +346,10 @@ El comentario de que "es la línea base contra la que se comparará la IA de la 
 
 | Área | Estado | Qué falta |
 |---|---|---|
-| CI | ⚠️ Mínima desde la etapa 1a (pruebas, migraciones, collectstatic, imagen); el resto en la 2b | Un flujo de GitHub Actions con PostgreSQL: pruebas, cobertura mínima, `check --deploy`, `makemigrations --check`, linter y `pip-audit` |
+| CI | ✅ Etapa 2b: pruebas + cobertura ≥ 90 %, `check --deploy`, migraciones, ruff, pip-audit e imagen | Un flujo de GitHub Actions con PostgreSQL: pruebas, cobertura mínima, `check --deploy`, `makemigrations --check`, linter y `pip-audit` |
 | Contenedores | ✅ Etapa 2a (falta el worker) | `Dockerfile` (Python fijo y librerías de OpenCV) y `docker-compose` con app, PostgreSQL y un worker |
 | Servidor de aplicación | ✅ Etapa 2a: gunicorn + WhiteNoise; `/media/` lo sirve Django con permisos (en producción real, `X-Accel-Redirect`) | gunicorn o uvicorn, `STATIC_ROOT` + WhiteNoise o servidor web, y una forma segura de servir `/media/` (C1) |
-| Configuración | ⚠️ | Configuración por entorno con valores seguros por defecto (C2) y las 6 advertencias de `check --deploy` resueltas |
+| Configuración | ✅ Etapas 1a y 2b (`check --deploy` sin advertencias) | Configuración por entorno con valores seguros por defecto (C2) y las 6 advertencias de `check --deploy` resueltas |
 | Tareas en segundo plano | ❌ | Una cola para los análisis (A3) |
 | Almacenamiento | ❌ | Imágenes en S3 o similar con URL firmadas; hoy están en disco local, sin respaldo |
 | Observabilidad | ❌ | Logs estructurados, seguimiento de errores (Sentry o similar), un endpoint de salud y métricas de análisis (duración y zonas por análisis) |

@@ -10,7 +10,6 @@ from cuentas.models import Usuario
 
 from .models import Alerta
 
-
 MEDIA_TEMPORAL = tempfile.mkdtemp()
 
 
@@ -74,10 +73,11 @@ class FlujoAlertasTests(TestCase):
         self.assertEqual(self.client.get(reverse("concesiones:nueva")).status_code, 403)
 
     def test_comparador_recorta_las_dos_fechas_al_mismo_tamano(self):
-        from analisis.comparador import preparar_comparacion
-        from analisis.models import Analisis
         from django.core.files.storage import default_storage
         from PIL import Image
+
+        from analisis.comparador import preparar_comparacion
+        from analisis.models import Analisis
 
         analisis = Analisis.objects.first()
         comp = preparar_comparacion(analisis, Alerta.objects.filter(analisis=analisis))

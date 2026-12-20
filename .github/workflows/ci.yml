@@ -39,17 +39,41 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: requirements.lock
+          cache-dependency-path: |
+            requirements.lock
+            requirements-dev.lock
       - name: Instalar dependencias (versiones fijas y verificadas por hash, solo paquetes compilados)
-        run: pip install --require-hashes --only-binary ":all:" -r requirements.lock
+        run: pip install --require-hashes --only-binary ":all:" -r requirements.lock -r requirements-dev.lock
       - name: Clave secreta efimera (solo para esta ejecucion)
         run: echo "SECRET_KEY=$(python -c 'import secrets; print(secrets.token_urlsafe(50))')" >> "$GITHUB_ENV"
       - name: Migraciones al dia
         run: python manage.py makemigrations --check --dry-run
       - name: Archivos estaticos con hash (como en produccion)
         run: python manage.py collectstatic --noinput
-      - name: Pruebas
-        run: python manage.py test --noinput
+      - name: Configuracion de produccion sin advertencias
+        run: python manage.py check --deploy --fail-level WARNING
+      - name: Pruebas con cobertura (minimo en pyproject.toml)
+        run: |
+          coverage run manage.py test --noinput
+          coverage report
+
+  calidad:
+    name: Estilo y dependencias
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.lock
+      - name: Instalar herramientas
+        run: pip install --require-hashes --only-binary ":all:" -r requirements-dev.lock
+      - name: Ruff (reglas en pyproject.toml)
+        run: ruff check --output-format github .
+      - name: Vulnerabilidades conocidas en las dependencias de la app
+        run: pip-audit -r requirements.lock --no-deps --disable-pip --progress-spinner off
 
   imagen:
     name: Imagen Docker

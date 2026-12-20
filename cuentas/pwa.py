@@ -14,6 +14,7 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.templatetags.static import static
 
+
 def manifest(request):
     return JsonResponse({
         "name": "Ojo de Dios · Vigilancia forestal",

@@ -17,8 +17,18 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import (
-    Image, KeepTogether, ListFlowable, ListItem, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle,
+    Image,
+    KeepTogether,
+    ListFlowable,
+    ListItem,
+    Paragraph,
+    SimpleDocTemplate,
+    Spacer,
+    Table,
+    TableStyle,
 )
+
+from analisis.comparador import ruta_recorte
 
 from .reporte_datos import a_utm, nombre, num, preparar_informe
 
@@ -68,7 +78,7 @@ def _puntos(texto):
 
 
 def _imagen(inf, cual, ancho_mm, con_zonas=True, alto_max_mm=None):
-    with default_storage.open(f"analisis/comparar/{inf.analisis.pk}_{cual}.jpg") as f:
+    with default_storage.open(ruta_recorte(inf.analisis.pk, cual)) as f:
         img = cv2.imdecode(np.frombuffer(f.read(), np.uint8), cv2.IMREAD_COLOR)
     grosor = max(2, img.shape[1] // 350)
     if con_zonas:

@@ -1,7 +1,6 @@
 from django import forms
 
 from cuentas.formularios import EstiloBootstrap
-
 from vuelos.models import Imagen
 
 

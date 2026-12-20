@@ -10,35 +10,9 @@ from openpyxl.utils import get_column_letter
 
 from cuentas.permisos import concesiones_visibles
 
+from .mapa import alertas_geojson
 from .models import Alerta, AlertaYaRevisada
-
-
-def alertas_visibles(usuario):
-    """El concesionario solo recibe alertas ya confirmadas por el analista (RF-003)."""
-    qs = Alerta.objects.filter(concesion__in=concesiones_visibles(usuario)).select_related(
-        "concesion", "analisis__imagen_despues__vuelo", "revisado_por"
-    )
-    if usuario.es_concesionario:
-        qs = qs.filter(estado=Alerta.Estado.CONFIRMADA)
-    return qs
-
-
-def alertas_geojson(alertas):
-    return [
-        {
-            "id": a.pk,
-            "lat": a.latitud,
-            "lon": a.longitud,
-            "poligono": a.poligono,
-            "gravedad": a.gravedad,
-            "estado": a.estado,
-            "tipo": a.get_tipo_cambio_display(),
-            "area": a.area_m2,
-            "fecha": a.fecha_deteccion.strftime("%d/%m/%Y"),
-            "concesion": a.concesion.nombre,
-        }
-        for a in alertas
-    ]
+from .selectores import alertas_visibles
 
 
 @login_required

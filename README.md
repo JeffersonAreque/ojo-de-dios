@@ -106,7 +106,7 @@ docker compose up --build
 
 Levanta PostgreSQL, aplica las migraciones y arranca la app con **gunicorn** en http://localhost:8000. Para cargar los datos de demostración, en otra terminal (con las mismas variables): `docker compose run --rm -e DEBUG=1 web python manage.py cargar_demo --analizar`.
 
-La imagen (`Dockerfile`) instala exactamente `requirements.lock`, corre sin usuario root y sirve los estáticos con **WhiteNoise**: cada archivo lleva el hash de su contenido en el nombre (`mapa.3f2a….js`) y se cachea por un año; al cambiar el archivo cambia la URL, así que nadie se queda con una versión vieja. `docker-compose.yml` es para probar en una computadora; un servidor real necesita además HTTPS delante y copias de seguridad de la base y de `media/`.
+La imagen (`Dockerfile`) instala exactamente `requirements.lock`, corre sin usuario root y sirve los estáticos con **WhiteNoise**: cada archivo lleva el hash de su contenido en el nombre (`mapa.3f2a….js`) y se cachea por un año; al cambiar el archivo cambia la URL, así que nadie se queda con una versión vieja. `docker-compose.yml` es para probar en una computadora: por eso trae `HTTPS=0`. Sin esa variable, fuera de desarrollo el sistema exige HTTPS (cookies seguras, redirección y HSTS); detrás de un proxy que termina el HTTPS hay que agregar `PROXY_HTTPS=1`. Un servidor real necesita además copias de seguridad de la base y de `media/`.
 
 ## Pruebas
 
@@ -121,6 +121,16 @@ Las pruebas cubren:
 - la configuración segura (`DEBUG` desactivado por defecto y `SECRET_KEY` obligatoria fuera de desarrollo);
 - el límite de intentos de inicio de sesión y el historial de revisiones de alertas;
 - que los estáticos llevan hash y que las páginas con sesión no quedan en cachés.
+
+**Calidad (lo mismo que revisa la CI en cada PR):**
+
+```powershell
+pip install -r requirements-dev.lock
+ruff check .                                   # estilo y errores comunes (reglas en pyproject.toml)
+coverage run manage.py test; coverage report   # cobertura mínima: 90 %
+pip-audit -r requirements.lock --no-deps --disable-pip   # vulnerabilidades conocidas
+python manage.py check --deploy --fail-level WARNING     # configuración de producción
+```
 
 Para correrlas sin `DEBUG=1` (como la CI), define antes una `SECRET_KEY` cualquiera en el entorno y ejecuta `python manage.py collectstatic --noinput`: la configuración de producción usa los estáticos con hash.
 

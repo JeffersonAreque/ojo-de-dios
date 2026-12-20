@@ -18,6 +18,7 @@ from django.db import transaction
 from django.db.models import ProtectedError
 
 from alertas.models import Alerta
+from analisis.comparador import ruta_recorte
 from analisis.models import Analisis
 from concesiones.models import Concesion, Concesionaria
 from cuentas.models import Usuario
@@ -62,7 +63,7 @@ class Command(BaseCommand):
 
     def _archivos_de_analisis(self, analisis):
         self.archivos += [analisis.imagen_resultado.name,
-                          f"analisis/comparar/{analisis.pk}_antes.jpg", f"analisis/comparar/{analisis.pk}_despues.jpg"]
+                          ruta_recorte(analisis.pk, "antes"), ruta_recorte(analisis.pk, "despues")]
 
     def _concesion_de_prueba(self):
         # La de prueba original y cualquier concesion de practica (codigo que empieza con PRACTICA)
