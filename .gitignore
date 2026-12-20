@@ -21,3 +21,6 @@ Thumbs.db
 # reportes de cobertura
 .coverage
 htmlcov/
+
+# datos descargados por herramientas/sentinel2_publico.py
+herramientas/datos/
