@@ -1,0 +1,4 @@
+# Herramientas de calidad para la CI y el desarrollo (no van en la imagen).
+ruff>=0.17
+coverage>=7.6
+pip-audit>=2.9
