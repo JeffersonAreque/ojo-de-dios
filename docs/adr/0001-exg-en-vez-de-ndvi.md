@@ -21,3 +21,7 @@ Se usa el índice **ExG = 2g − r − b**, calculado con las bandas normalizada
 - Funciona igual con fotos de dron y con color verdadero de Sentinel-2. Se probó con un par real (ver `docs/ROBUSTEZ.md`).
 - Las quemas no se detectan como pérdida, porque oscurecen el suelo en vez de aclararlo. La regla del aclarado también cuesta alguna detección real: en el par de Sentinel-2, 1 zona y 3,4 ha.
 - Si algún día hay imágenes con infrarrojo cercano, el NDVI puede entrar como otro índice sin cambiar el resto del flujo.
+
+## Actualización (2026-12-20, N7)
+
+La regla del aclarado se completó con una segunda evidencia, «sin verdor después», que usa un umbral relativo a la escena y exige al menos 0,5 ha. Con ella, los claros de suelo oscuro y la ceniza sintética sí se detectan (ver `docs/ROBUSTEZ.md`). La decisión de fondo (ExG sobre RGB) no cambia. Las quemas reales siguen sin garantía mientras no haya bandas infrarrojas.

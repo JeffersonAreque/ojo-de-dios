@@ -71,39 +71,51 @@ La columna «cambios reales» cuenta cuántos de los 3 cambios dibujados en la e
 | Temporada seca con los cambios reales | 400 zonas, 103 ha (2/3) | 3 zonas, 17,4 ha (3/3) |
 | **Sentinel-2 real, 2022 → 2024** | 16 zonas, 30,3 ha | 21 zonas, 28,2 ha. Ninguna zona del original desaparece; las 5 de más son pequeñas (0,4 ha en total) |
 
-**Sí: con claros de suelo oscuro, el detector actual es demasiado estricto.** Se repitió la escena de referencia con los claros pintados de suelos cada vez más oscuros:
+### Claros de suelo oscuro: el problema (N7) y su corrección
 
-| Brillo del suelo nuevo respecto del bosque | Original | Actual |
-|---|---|---|
-| 2,27× (arena de minería) | 3/3 | 3/3 |
-| 1,80× | 3/3 | 3/3 |
-| 1,55× | 3/3 | 3/3, pero partidos en 10 zonas |
-| 1,35× | 3/3 | **1/3** |
-| 1,20× o menos | 3/3 | **0/3** |
+La escena de referencia se repitió con los claros pintados de suelos cada vez más oscuros. La tabla muestra cuántos de los 3 cambios reales detecta cada versión.
 
-El original encontraba todos los claros con cualquier suelo, pero con nubes y en temporada seca daba cientos de falsas alarmas. El actual no tiene esas falsas alarmas, pero **no ve un claro cuyo suelo quede poco más claro que el bosque**. Pasa, por ejemplo, con un rozo agrícola con restos de vegetación, con suelo húmedo o con una quema. La minería de La Pampa no se ve afectada, porque deja arena clara.
+| Brillo del suelo nuevo respecto del bosque | Original | Etapa 3b | Actual (N7) |
+|---|---|---|---|
+| 2,27× (arena de minería) | 3/3 | 3/3 | 3/3 |
+| 1,80× | 3/3 | 3/3 | 3/3 |
+| 1,55× | 3/3 | 3/3, en 10 zonas | 3/3, en 10 zonas |
+| 1,35× | 3/3 | 1/3 | 2/3 |
+| 1,20× (rozo, suelo húmedo) | 3/3 | **0/3** | **2/3** |
+| 1,07× | 3/3 | **0/3** | **2/3** |
+| 0,94× (más oscuro que el bosque) | 3/3 | **0/3** | **2/3** |
+| 0,54× (ceniza de una quema) | 3/3 | **0/3** | **2/3** |
 
-**Por qué no basta con bajar `ACLARADO_MIN`.** Se probó un barrido del umbral:
+**Qué cambió.** Las mediciones mostraron que el valor de 1,3 de `ACLARADO_MIN` no lo exigía el halo de la nube: a partir de 75 px del centro, el halo ya tiene el verdor normal del bosque. Lo exigían el dosel seco y el desenfoque de la imagen. Por eso no se bajó el umbral: se agregó una segunda evidencia de pérdida, **«sin verdor»**:
+- **Qué mide:** que el verde después, medido en bloques de 15 m, quede por debajo del 10 % del verde típico de la vegetación de esa misma escena.
+  - Los suelos y la ceniza quedan en ExG ≈ 0,02 y −0,04.
+  - El dosel seco conserva algo de verde: mediana de 0,12.
+- **Por qué el umbral es relativo:** en la temporada seca todo el dosel pierde verde, y un umbral fijo lo confundía con suelo. Con un umbral fijo de 0,06 aparecían 175 zonas falsas.
+- **Por qué pide 0,5 ha:** es una evidencia más débil que el aclarado, así que una zona que solo la tiene debe medir al menos 0,5 ha. Lo que queda del dosel seco son manchas de ~0,07 ha.
 
-| `ACLARADO_MIN` | Dosel seco | Una nube | Suelos 1,35× / 1,20× / 1,07× | Sentinel-2 |
-|---|---|---|---|---|
-| 1,30 (actual) | 0 | 0 | 1/3 · 0/3 · 0/3 | 21 zonas, 28,2 ha |
-| 1,20 | 0 | 7 zonas falsas | 3/3 · 0/3 · 0/3 | 22 zonas, 31,8 ha |
-| 1,10 | 0 | 28 zonas falsas | 3/3 · 3/3 · 0/3 | 22 zonas, 34,1 ha |
-| sin regla | 449 zonas falsas | 25 zonas falsas | 3/3 · 3/3 · 3/3 | 23 zonas, 34,6 ha |
+**Lo que sigue fuera de alcance (2/3 y no 3/3):** la trocha angosta y oscura. Mide 3 px y el bloque de 15 m la promedia con el bosque. Las trochas claras sí se detectan.
 
-- **Para el dosel seco** alcanza con cualquier umbral por encima de 1,0.
-- **El valor de 1,3 lo fija el halo de las nubes:** el borde difuminado que la máscara de brillo (V ≥ 210) no alcanza. Bajar el umbral recupera los suelos oscuros, pero devuelve las falsas alarmas por nubes.
-- **La salida de fondo es mejorar la máscara de nubes**, por ejemplo con un umbral de brillo más bajo cerca de una nube o con la banda SCL cuando la imagen es de Sentinel-2. Con esa máscara se podría bajar `ACLARADO_MIN` a ~1,1.
+**Lo que no cambió:**
+- nube, dosel seco, sombra, bruma y escena oscura: 0 zonas falsas;
+- la referencia: 3 zonas, 16,6 ha;
+- el par real de Sentinel-2: 21 zonas, 28,2 ha;
+- la demo: 3 zonas, 18,94 ha.
 
-`test_un_claro_de_suelo_oscuro_se_detecta` deja esta limitación a la vista en la suite, marcada como fallo esperado.
+Las pruebas `test_un_claro_de_suelo_oscuro_se_detecta`, `test_un_claro_mas_oscuro_que_el_bosque_se_detecta` y `test_una_quema_con_ceniza_se_detecta` estaban en rojo y ahora pasan. El dosel seco con desenfoque tiene su propia prueba.
+
+**Sobre las quemas, con honestidad:** se detecta una mancha de ceniza sintética. En RGB, una quema real puede confundirse con:
+- agua oscura;
+- sombra sobre suelo desnudo;
+- suelo húmedo.
+
+Además, el rebrote verde aparece en pocas semanas. Sin el infrarrojo cercano ni el SWIR (con ellos se calcula el NBR, el índice estándar de quemas), **no hay garantía de que una quema real se detecte**. No se probó con imágenes reales de quemas.
 
 ## Fuera de lo garantizado
 
 - **Desalineación de 2 px o más.** Con 2 px aparecen 5 zonas falsas pequeñas (0,48 ha en total); con 4 px, 8 zonas y 3,7 ha. Antes de la etapa 3b eran 1 y 3 zonas, con más área: la regla del aclarado parte los bordes desplazados en trozos menores. Requisito operativo: las dos fechas deben coincidir en un píxel. Corregirlo exige corregistrar las imágenes (por ejemplo, con correlación de fase).
 - **Nubes delgadas y sus sombras en imágenes reales.** La máscara RGB solo detecta nubes claras y sin color. Sentinel-2 trae una máscara de nubes propia (banda SCL) que no se usa porque la app recibe imágenes en color verdadero.
 - **Arena muy blanca.** Si es tan clara y tan poco saturada como una nube, se enmascara y no se informa. No se observó en La Pampa (la arena tiene color), pero es posible.
-- **Claros de suelo oscuro y quemas.** Si el suelo nuevo no queda al menos ~1,5 veces más claro que el bosque, la regla del aclarado no lo marca como pérdida (ver la sección anterior). Una quema, que oscurece el suelo, nunca se marca.
+- **Trochas oscuras, claros oscuros de menos de 0,5 ha y quemas reales.** Ver la sección anterior. Un claro oscuro con restos verdes (rozo reciente, ExG ~0,1) no se distingue del dosel seco con solo RGB.
 - **Fotos aéreas de dron:** no se probaron con imágenes reales, porque no hubo un ortomosaico disponible. Solo hay pruebas sintéticas de la resolución de trabajo.
 
 ## Escalas físicas
