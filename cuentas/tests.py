@@ -348,6 +348,16 @@ class LimiteDeIntentosTests(TestCase):
         r = self.client.post(reverse("login"), {"username": "ana", "password": "clave-correcta-1"}, REMOTE_ADDR="10.0.0.66")
         self.assertContains(r, "Demasiados intentos")
 
+    @override_settings(LOGIN_IP_CABECERA="HTTP_X_FORWARDED_FOR")
+    def test_detras_del_proxy_no_se_puede_inventar_la_ip(self):
+        # La primera entrada de X-Forwarded-For la escribe el cliente; la última, nuestro proxy.
+        for i in range(30):
+            self.client.post(reverse("login"), {"username": f"usuario{i}", "password": "mala"},
+                             HTTP_X_FORWARDED_FOR=f"203.0.113.{i}, 198.51.100.7")
+        r = self.client.post(reverse("login"), {"username": "ana", "password": "clave-correcta-1"},
+                             HTTP_X_FORWARDED_FOR="203.0.113.99, 198.51.100.7")
+        self.assertContains(r, "Demasiados intentos")
+
     def test_el_mensaje_no_revela_si_el_usuario_existe(self):
         for _ in range(10):
             self.intentar("mala", usuario="no-existe")

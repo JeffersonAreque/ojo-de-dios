@@ -115,8 +115,9 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_MAX_INTENTOS = 10          # fallos seguidos de un mismo usuario
 LOGIN_MAX_INTENTOS_POR_IP = 30   # fallos desde una misma IP, con cualquier usuario
 LOGIN_VENTANA_MINUTOS = 15
-# Detrás de un proxy inverso, la cabecera con la IP real del cliente (p. ej. "HTTP_X_FORWARDED_FOR").
-# Solo debe activarse si el proxy la sobrescribe siempre; si no, un atacante podría falsificarla.
+# Detrás de UN proxy inverso, la cabecera donde agrega la IP del cliente (p. ej. "HTTP_X_FORWARDED_FOR").
+# Se usa su última entrada, la que escribe el proxy. Sin proxy debe quedar vacía: un cliente que
+# habla directo con la app podría escribir la cabecera a su gusto.
 LOGIN_IP_CABECERA = os.getenv("LOGIN_IP_CABECERA") or None
 
 LOGIN_URL = "login"

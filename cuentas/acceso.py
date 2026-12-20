@@ -34,12 +34,17 @@ RETENCION = timedelta(days=30)
 
 
 def ip_de(request):
-    """IP del cliente. Detras de un proxy, LOGIN_IP_CABECERA indica la cabecera confiable."""
+    """IP del cliente. Detras de un proxy, LOGIN_IP_CABECERA indica la cabecera que este agrega.
+
+    Se toma la ULTIMA entrada: en X-Forwarded-For las primeras las escribe el propio cliente
+    (podria inventarse una IP por intento); la ultima la agrega nuestro proxy y es confiable.
+    Supone un solo proxy delante de la app.
+    """
     if request is None:
         return None
     cabecera = getattr(settings, "LOGIN_IP_CABECERA", None)
     if cabecera and request.META.get(cabecera):
-        return request.META[cabecera].split(",")[0].strip()
+        return request.META[cabecera].split(",")[-1].strip()
     return request.META.get("REMOTE_ADDR")
 
 
