@@ -52,14 +52,58 @@ Escenas L2A públicas de AWS Open Data, que no piden registro. Se recortaron ~4 
 
 *Contiene datos Copernicus Sentinel modificados (2022, 2024).*
 
-**Lo que este par real no permite afirmar:** no hay una verdad de campo, así que no se puede calcular precisión ni sensibilidad. La evaluación es visual. La regla del aclarado cuesta 1 zona y 3,4 ha (11 %) en el par de 2022 a 2024, a cambio de evitar las falsas alarmas de temporada seca.
+**Lo que este par real no permite afirmar:** no hay una verdad de campo, así que no se puede calcular precisión ni sensibilidad. La evaluación es visual. La regla del aclarado cuesta 1 zona y 3,4 ha (11 %) en el par de 2022 a 2024. A cambio evita las falsas alarmas del dosel seco y las del halo de las nubes (ver la sección siguiente).
+
+## Detector original frente al actual: ¿se volvió demasiado estricto?
+
+Se corrieron las dos versiones sobre los mismos datos:
+- **Original:** `analisis/detector.py` en el commit `018a068`, sin cambios hasta el inicio de la etapa 3a.
+- **Actual:** la versión que hay ahora en el repositorio.
+
+La columna «cambios reales» cuenta cuántos de los 3 cambios dibujados en la escena (dos claros y una trocha) tienen una zona detectada encima.
+
+| Escena | Original | Actual |
+|---|---|---|
+| Referencia (arena de minería) | 3 zonas, 16,66 ha (3/3 cambios reales) | 3 zonas, 16,64 ha (3/3) |
+| Sin cambios | 0 | 0 |
+| Una nube, sin cambios | 28 zonas falsas, 25,2 ha | 0 |
+| Dosel seco, sin cambios | 453 zonas falsas, 118,8 ha | 0 |
+| Temporada seca con los cambios reales | 400 zonas, 103 ha (2/3) | 3 zonas, 17,4 ha (3/3) |
+| **Sentinel-2 real, 2022 → 2024** | 16 zonas, 30,3 ha | 21 zonas, 28,2 ha. Ninguna zona del original desaparece; las 5 de más son pequeñas (0,4 ha en total) |
+
+**Sí: con claros de suelo oscuro, el detector actual es demasiado estricto.** Se repitió la escena de referencia con los claros pintados de suelos cada vez más oscuros:
+
+| Brillo del suelo nuevo respecto del bosque | Original | Actual |
+|---|---|---|
+| 2,27× (arena de minería) | 3/3 | 3/3 |
+| 1,80× | 3/3 | 3/3 |
+| 1,55× | 3/3 | 3/3, pero partidos en 10 zonas |
+| 1,35× | 3/3 | **1/3** |
+| 1,20× o menos | 3/3 | **0/3** |
+
+El original encontraba todos los claros con cualquier suelo, pero con nubes y en temporada seca daba cientos de falsas alarmas. El actual no tiene esas falsas alarmas, pero **no ve un claro cuyo suelo quede poco más claro que el bosque**. Pasa, por ejemplo, con un rozo agrícola con restos de vegetación, con suelo húmedo o con una quema. La minería de La Pampa no se ve afectada, porque deja arena clara.
+
+**Por qué no basta con bajar `ACLARADO_MIN`.** Se probó un barrido del umbral:
+
+| `ACLARADO_MIN` | Dosel seco | Una nube | Suelos 1,35× / 1,20× / 1,07× | Sentinel-2 |
+|---|---|---|---|---|
+| 1,30 (actual) | 0 | 0 | 1/3 · 0/3 · 0/3 | 21 zonas, 28,2 ha |
+| 1,20 | 0 | 7 zonas falsas | 3/3 · 0/3 · 0/3 | 22 zonas, 31,8 ha |
+| 1,10 | 0 | 28 zonas falsas | 3/3 · 3/3 · 0/3 | 22 zonas, 34,1 ha |
+| sin regla | 449 zonas falsas | 25 zonas falsas | 3/3 · 3/3 · 3/3 | 23 zonas, 34,6 ha |
+
+- **Para el dosel seco** alcanza con cualquier umbral por encima de 1,0.
+- **El valor de 1,3 lo fija el halo de las nubes:** el borde difuminado que la máscara de brillo (V ≥ 210) no alcanza. Bajar el umbral recupera los suelos oscuros, pero devuelve las falsas alarmas por nubes.
+- **La salida de fondo es mejorar la máscara de nubes**, por ejemplo con un umbral de brillo más bajo cerca de una nube o con la banda SCL cuando la imagen es de Sentinel-2. Con esa máscara se podría bajar `ACLARADO_MIN` a ~1,1.
+
+`test_un_claro_de_suelo_oscuro_se_detecta` deja esta limitación a la vista en la suite, marcada como fallo esperado.
 
 ## Fuera de lo garantizado
 
 - **Desalineación de 2 px o más.** Con 2 px aparecen 5 zonas falsas pequeñas (0,48 ha en total); con 4 px, 8 zonas y 3,7 ha. Antes de la etapa 3b eran 1 y 3 zonas, con más área: la regla del aclarado parte los bordes desplazados en trozos menores. Requisito operativo: las dos fechas deben coincidir en un píxel. Corregirlo exige corregistrar las imágenes (por ejemplo, con correlación de fase).
 - **Nubes delgadas y sus sombras en imágenes reales.** La máscara RGB solo detecta nubes claras y sin color. Sentinel-2 trae una máscara de nubes propia (banda SCL) que no se usa porque la app recibe imágenes en color verdadero.
 - **Arena muy blanca.** Si es tan clara y tan poco saturada como una nube, se enmascara y no se informa. No se observó en La Pampa (la arena tiene color), pero es posible.
-- **Quemas.** Una quema oscurece el suelo en lugar de aclararlo, así que la regla del aclarado no la marca como pérdida.
+- **Claros de suelo oscuro y quemas.** Si el suelo nuevo no queda al menos ~1,5 veces más claro que el bosque, la regla del aclarado no lo marca como pérdida (ver la sección anterior). Una quema, que oscurece el suelo, nunca se marca.
 - **Fotos aéreas de dron:** no se probaron con imágenes reales, porque no hubo un ortomosaico disponible. Solo hay pruebas sintéticas de la resolución de trabajo.
 
 ## Escalas físicas
