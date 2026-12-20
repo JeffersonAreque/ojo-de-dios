@@ -6,7 +6,6 @@ unos 3,6 m por píxel, con tres cambios reales (dos claros de minería y una tro
 Nubes y temporada seca se corrigieron en la etapa 3b: máscara de nubes y regla de pérdida
 de verdor CON aclarado del suelo. Ver docs/ROBUSTEZ.md.
 """
-from unittest import expectedFailure
 
 import cv2
 import numpy as np
@@ -117,14 +116,40 @@ class EscenariosDeRobustezTests(SimpleTestCase):
         r = self.detectar(self.secar(self.despues))
         self.assertEqual(sorted(d.tipo_cambio for d in r.detecciones), ["perdida", "perdida", "trocha"])
 
-    @expectedFailure
-    def test_un_claro_de_suelo_oscuro_se_detecta(self):
-        # LIMITACIÓN CONOCIDA (docs/ROBUSTEZ.md): un rozo o suelo húmedo, solo ~1,2 veces más claro que
-        # el bosque, no supera ACLARADO_MIN = 1,3. El detector original sí lo veía. Bajar el umbral
-        # devuelve las falsas alarmas del halo de las nubes: primero hay que mejorar la máscara de nubes.
+    def claro(self, color):
+        """Un claro de ~3,8 ha con el suelo del color dado (BGR), en el mismo lugar que el de la referencia."""
         despues = self.antes.copy()
-        cv2.ellipse(despues, (int(900 * 0.62), int(900 * 0.55)), (63, 45), 20, 0, 360, (75, 95, 110), -1)
-        self.assertEqual(len(self.detectar(despues).detecciones), 1)
+        cv2.ellipse(despues, (int(900 * 0.62), int(900 * 0.55)), (63, 45), 20, 0, 360, color, -1)
+        return self.detectar(despues)
+
+    # N7: claros que NO se aclaran. Sin verdor después, son pérdida aunque el suelo quede oscuro.
+    def test_un_claro_de_suelo_oscuro_se_detecta(self):
+        r = self.claro((75, 95, 110))  # rozo o suelo húmedo, ~1,2 veces el brillo del bosque
+        self.assertEqual(len(r.detecciones), 1)
+        self.assertGreater(r.area_perdida_m2, 3 * HA)
+
+    def test_un_claro_mas_oscuro_que_el_bosque_se_detecta(self):
+        r = self.claro((60, 75, 85))  # suelo húmedo o recién quemado, más oscuro que el bosque
+        self.assertEqual(len(r.detecciones), 1)
+        self.assertGreater(r.area_perdida_m2, 3 * HA)
+
+    def test_una_quema_con_ceniza_se_detecta(self):
+        r = self.claro((40, 40, 45))  # ceniza gris oscura
+        self.assertEqual(len(r.detecciones), 1)
+        self.assertGreater(r.area_perdida_m2, 3 * HA)
+
+    def test_un_claro_chico_de_arena_se_sigue_detectando(self):
+        # El área mínima de 0,5 ha es solo para la evidencia "sin verdor": un claro chico que SÍ se
+        # aclaró (arena de minería) se sigue detectando desde 300 m2, como antes de N7.
+        despues = self.antes.copy()
+        cv2.ellipse(despues, (300, 620), (9, 7), 0, 0, 360, (150, 180, 200), -1)  # ~0,27 ha
+        r = self.detectar(despues)
+        self.assertEqual(len(r.detecciones), 1)
+        self.assertLess(r.area_perdida_m2, 0.5 * HA)
+
+    def test_el_dosel_seco_desenfocado_no_se_confunde_con_deforestacion(self):
+        # Lo más parecido a "sin verdor" que no es pérdida: copas secas y una imagen más borrosa.
+        self.assertSinFalsasAlarmas(self.detectar(cv2.GaussianBlur(self.secar(self.antes), (9, 9), 0)))
 
     def test_una_nube_sobre_un_cambio_no_infla_el_area(self):
         tapada = self.despues.copy()

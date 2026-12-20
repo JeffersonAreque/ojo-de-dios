@@ -7,7 +7,7 @@
 
 El detector actual es una regla: ExG, Otsu, la condición de aclarado y morfología ([ADR 0001](0001-exg-en-vez-de-ndvi.md)). Sus límites están medidos en `docs/ROBUSTEZ.md`:
 
-- las quemas no se detectan;
+- las quemas reales y las trochas oscuras angostas no están garantizadas (los claros oscuros se resolvieron en parte con N7);
 - con 2 px o más de desalineación aparecen falsos positivos pequeños;
 - depende de umbrales fijos, como `ACLARADO_MIN` y la máscara de nubes por brillo.
 

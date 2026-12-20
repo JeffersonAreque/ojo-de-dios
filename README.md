@@ -48,7 +48,7 @@ Técnico                     Sistema                              Analista      
 6. A cada zona le asigna coordenadas, área en m², tipo (*claro*, *posible trocha*, *pérdida extensa*) y gravedad (baja, media o alta).
 7. Si las dos fechas caen en temporadas distintas (seca o de lluvias), el análisis lo avisa.
 
-Es procesamiento de imagen real, no simulado. Sus límites están medidos en [docs/ROBUSTEZ.md](docs/ROBUSTEZ.md): por ejemplo, no detecta quemas y es sensible a desalineaciones de 2 px o más. El modelo de IA entrenado queda como trabajo futuro ([ADR 0004](docs/adr/0004-modelo-de-ia-como-trabajo-futuro.md)).
+Es procesamiento de imagen real, no simulado. Sus límites están medidos en [docs/ROBUSTEZ.md](docs/ROBUSTEZ.md): por ejemplo, no garantiza detectar quemas reales ni trochas oscuras angostas, y es sensible a desalineaciones de 2 px o más. El modelo de IA entrenado queda como trabajo futuro ([ADR 0004](docs/adr/0004-modelo-de-ia-como-trabajo-futuro.md)).
 
 ## Tecnología
 

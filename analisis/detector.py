@@ -39,6 +39,15 @@ CIERRE_M = 25.0          # une fragmentos de una misma zona separados por menos 
 # mediana de cada escena (asi no influyen la exposicion ni la bruma). Medido en la escena de
 # prueba: el dosel seco queda en 1,00-1,02; la arena de mineria, en 1,87 o mas.
 ACLARADO_MIN = 1.3
+# ...o bien, sin verdor despues (N7): rozo, suelo humedo o quema no se aclaran, pero quedan sin
+# verde (ExG ~0,02; ceniza ~-0,04). El umbral es RELATIVO a la escena (10 % del verde tipico de su
+# vegetacion; ~0,036 en la escena de prueba): en temporada seca todo el dosel pierde verde y un umbral fijo lo
+# confundiria con suelo. Se mide en bloques de 15 m, que promedian las copas secas sueltas con su
+# entorno. Como es una evidencia mas debil que el aclarado, una zona que solo la tiene debe medir
+# al menos 0,5 ha: un claro es una mancha continua; lo que queda del dosel seco son manchas chicas.
+SIN_VERDOR_FRACCION = 0.10
+SIN_VERDOR_SIGMA_M = 15.0
+SIN_VERDOR_AREA_MIN_M2 = 5000
 # Nube en color verdadero: muy clara y casi sin color (HSV de 0 a 255). La arena de mineria es
 # clara pero con color (saturacion ~64). Se agrega un margen para los bordes difusos.
 NUBE_BRILLO_MIN, NUBE_SATURACION_MAX = 210, 30
@@ -238,6 +247,11 @@ def comparar(img_antes, lim_antes, img_despues, lim_despues, area_minima_m2=300,
     veg_despues = exg_despues > umbral_despues
     aclarado = (cv2.GaussianBlur(brillo_relativo(despues, visible), (0, 0), sigma)
                 / np.maximum(cv2.GaussianBlur(brillo_relativo(antes, visible), (0, 0), sigma), 1e-3))
+    sigma_bloque = max(SIGMA_MINIMO_PX, SIN_VERDOR_SIGMA_M / m_por_px)
+    exg_bloque = cv2.GaussianBlur(indice_verdor(despues), (0, 0), sigma_bloque)
+    referencia = veg_antes & visible
+    verde_tipico = float(np.median(exg_bloque[referencia])) if referencia.any() else 0.0
+    sin_verdor = exg_bloque < SIN_VERDOR_FRACCION * max(verde_tipico, 0.0)
 
     if zona is not None:
         if caja.interseccion(zona) is None:
@@ -248,7 +262,8 @@ def comparar(img_antes, lim_antes, img_despues, lim_despues, area_minima_m2=300,
     dentro = np.zeros((alto, ancho), bool)
     dentro[y0:y1, x0:x1] = True
 
-    perdida = (veg_antes & ~veg_despues & (aclarado >= ACLARADO_MIN) & visible & dentro).astype(np.uint8) * 255
+    suelo_expuesto = (aclarado >= ACLARADO_MIN) | sin_verdor
+    perdida = (veg_antes & ~veg_despues & suelo_expuesto & visible & dentro).astype(np.uint8) * 255
     # apertura pequena para no borrar trochas delgadas; cierre mayor para unir fragmentos
     apertura = nucleo_px(APERTURA_M, m_por_px, APERTURA_MINIMA_PX)
     cierre = nucleo_px(CIERRE_M, m_por_px, CIERRE_MINIMO_PX)
@@ -266,6 +281,12 @@ def comparar(img_antes, lim_antes, img_despues, lim_despues, area_minima_m2=300,
     for c in contornos:
         area_m2 = cv2.contourArea(c) * area_px_m2
         if area_m2 < area_minima_m2:
+            continue
+        bx, by, bw, bh = cv2.boundingRect(c)
+        mascara = np.zeros((bh, bw), np.uint8)
+        cv2.drawContours(mascara, [c - (bx, by)], -1, 1, thickness=cv2.FILLED)
+        solo_sin_verdor = aclarado[by:by + bh, bx:bx + bw][mascara.astype(bool)].mean() < ACLARADO_MIN
+        if solo_sin_verdor and area_m2 < SIN_VERDOR_AREA_MIN_M2:
             continue
         m = cv2.moments(c)
         lat, lon = a_geo(m["m10"] / m["m00"], m["m01"] / m["m00"])
