@@ -96,6 +96,18 @@ El MVP corre como una sola aplicación, pero respeta los tres servicios que prop
 
 **Imágenes de los clientes.** Los archivos de `media/` (imágenes de vuelos, resultados y recortes del comparador) no son públicos: cada descarga pasa por `cuentas/archivos.py`, que aplica la misma regla de visibilidad que las pantallas.
 
+## Con Docker (sin instalar Python ni PostgreSQL)
+
+```powershell
+$env:SECRET_KEY = py -c "import secrets; print(secrets.token_urlsafe(50))"
+$env:DB_PASSWORD = "elige-una-clave"
+docker compose up --build
+```
+
+Levanta PostgreSQL, aplica las migraciones y arranca la app con **gunicorn** en http://localhost:8000. Para cargar los datos de demostración, en otra terminal (con las mismas variables): `docker compose run --rm -e DEBUG=1 web python manage.py cargar_demo --analizar`.
+
+La imagen (`Dockerfile`) instala exactamente `requirements.lock`, corre sin usuario root y sirve los estáticos con **WhiteNoise**: cada archivo lleva el hash de su contenido en el nombre (`mapa.3f2a….js`) y se cachea por un año; al cambiar el archivo cambia la URL, así que nadie se queda con una versión vieja. `docker-compose.yml` es para probar en una computadora; un servidor real necesita además HTTPS delante y copias de seguridad de la base y de `media/`.
+
 ## Pruebas
 
 ```powershell
@@ -106,9 +118,11 @@ Las pruebas cubren:
 - el detector (detecta claros y trocha, no da falsos positivos sin cambios, coordenadas válidas);
 - la carga de GeoTIFF y el flujo de revisión del analista;
 - el **aislamiento entre clientes**: se crean dos concesionarias completas y se comprueba, URL por URL (páginas, reportes PDF, Excel y archivos de `media/`), que ninguna alcanza los datos de la otra;
-- la configuración segura (`DEBUG` desactivado por defecto y `SECRET_KEY` obligatoria fuera de desarrollo).
+- la configuración segura (`DEBUG` desactivado por defecto y `SECRET_KEY` obligatoria fuera de desarrollo);
+- el límite de intentos de inicio de sesión y el historial de revisiones de alertas;
+- que los estáticos llevan hash y que las páginas con sesión no quedan en cachés.
 
-Para correrlas sin `DEBUG=1`, define antes una `SECRET_KEY` cualquiera en el entorno.
+Para correrlas sin `DEBUG=1` (como la CI), define antes una `SECRET_KEY` cualquiera en el entorno y ejecuta `python manage.py collectstatic --noinput`: la configuración de producción usa los estáticos con hash.
 
 ## Estructura
 

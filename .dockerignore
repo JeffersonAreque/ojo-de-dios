@@ -1,0 +1,22 @@
+# Nada de secretos ni datos locales dentro de la imagen.
+.env
+.env.*
+.clave-desarrollo
+media/
+staticfiles/
+*.tif
+*.tiff
+*.sqlite3
+
+.git/
+.github/
+docs/
+venv/
+.venv/
+__pycache__/
+*.pyc
+.vscode/
+.idea/
+.playwright-mcp/
+Dockerfile
+docker-compose.yml

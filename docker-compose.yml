@@ -1,0 +1,59 @@
+# Para probar el sistema completo en una computadora: base de datos + migraciones + app.
+#
+#   SECRET_KEY=... DB_PASSWORD=... docker compose up --build
+#   → http://localhost:8000
+#
+# Datos de demostración (opcional, en otra terminal):
+#   docker compose run --rm -e DEBUG=1 web python manage.py cargar_demo --analizar
+#
+# No es una configuración de producción: sin HTTPS ni copias de seguridad (ver README).
+
+x-app: &app
+  build: .
+  image: ojo-de-dios
+  environment:
+    SECRET_KEY: ${SECRET_KEY:?Define SECRET_KEY (ver .env.example)}
+    DB_HOST: db
+    DB_NAME: ojodedios
+    DB_USER: ojodedios
+    DB_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD}
+    ALLOWED_HOSTS: localhost,127.0.0.1
+  volumes:
+    - media:/app/media
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ojodedios
+      POSTGRES_USER: ojodedios
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD}
+    volumes:
+      - datos:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ojodedios -d ojodedios"]
+      interval: 3s
+      retries: 20
+
+  migrar:
+    <<: *app
+    command: ["python", "manage.py", "migrate", "--noinput"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    <<: *app
+    ports:
+      - "8000:8000"
+    depends_on:
+      migrar:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/login/')"]
+      interval: 10s
+      retries: 5
+
+volumes:
+  datos:
+  media:
