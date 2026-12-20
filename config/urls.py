@@ -20,7 +20,7 @@ urlpatterns = [
     path("manifest.webmanifest", manifest, name="manifest"),
     path("sw.js", service_worker, name="service_worker"),
     path("sin-conexion/", sin_conexion, name="sin_conexion"),
-    path("login/", auth_views.LoginView.as_view(authentication_form=FormularioIngreso), name="login"),
+    path("login/", auth_views.LoginView.as_view(authentication_form=FormularioIngreso, redirect_authenticated_user=True), name="login"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("concesiones/", include("concesiones.urls")),
     path("vuelos/", include("vuelos.urls")),

@@ -58,8 +58,8 @@ def detalle(request, pk):
                 return redirect("alertas:detalle", pk=alerta.pk)
             confirmar = request.POST.get("decision") == "confirmar"
             alerta.revisar(request.user, confirmar, comentario)
-            messages.success(request, "Alerta confirmada y visible para el concesionario." if confirmar
-                             else "Detección descartada; no se notifica al concesionario.")
+            messages.success(request, "Alerta confirmada: el concesionario la verá al entrar al sistema." if confirmar
+                             else "Detección descartada: el concesionario no la verá.")
         except AlertaYaRevisada:
             messages.warning(request, "Otro analista revisó esta alerta mientras la tenías abierta. "
                                       "Revisa su decisión antes de cambiarla.")

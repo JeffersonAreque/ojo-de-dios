@@ -11,8 +11,8 @@
 <div class="row g-3">
   <div class="col-lg-7">
     <div class="btn-group btn-group-sm mb-2" role="group">
-      <button type="button" class="btn btn-outline-secondary" onclick="mostrarImagen(mapa, 1, this)">Ver antes ({{ alerta.analisis.imagen_antes.vuelo.fecha_vuelo|date:"Y" }})</button>
-      <button type="button" class="btn btn-outline-secondary active" onclick="mostrarImagen(mapa, 0, this)">Ver después ({{ alerta.fecha_deteccion|date:"Y" }})</button>
+      <button type="button" class="btn btn-outline-secondary" onclick="mostrarImagen(mapa, 1, this)">Ver antes ({{ alerta.analisis.imagen_antes.vuelo.fecha_vuelo|date:"d/m/Y" }})</button>
+      <button type="button" class="btn btn-outline-secondary active" onclick="mostrarImagen(mapa, 0, this)">Ver después ({{ alerta.analisis.imagen_despues.vuelo.fecha_vuelo|date:"d/m/Y" }})</button>
     </div>
     <div id="mapa" class="mapa"></div>
     <small class="text-secondary">El contorno marca la zona detectada. Alterna entre las dos fechas para comprobar el cambio.</small>
@@ -36,7 +36,7 @@
     {% if user.es_analista and alerta.estado == "pendiente" %}
     <form method="post" class="tarjeta border-warning">{% csrf_token %}
       <h2 class="h6">Revisión del analista</h2>
-      <p class="small text-secondary">Revisa las imágenes. Si el cambio es una incursión real se confirma y se notifica al concesionario; si es sombra, nubosidad o error de imagen, se descarta.</p>
+      <p class="small text-secondary">Revisa las imágenes. Si el cambio es una incursión real, confírmalo: la alerta pasa a ser visible para el concesionario cuando entre al sistema (no se le envía ningún aviso por correo ni mensaje). Si es sombra, nubosidad o error de imagen, descártalo.</p>
       <textarea name="comentario" class="form-control mb-2" rows="2" placeholder="Comentario (opcional)"></textarea>
       <div class="d-flex gap-2">
         <button name="decision" value="confirmar" class="btn btn-danger flex-fill"><i class="bi bi-check-lg"></i> Confirmar alerta</button>

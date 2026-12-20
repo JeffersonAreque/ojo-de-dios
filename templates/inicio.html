@@ -5,6 +5,19 @@
   <div>
     <h1>Mapa de vigilancia</h1>
     <p>{% if user.es_concesionario %}Alertas confirmadas en tus concesiones{% else %}Estado de todas las concesiones monitoreadas{% endif %}</p>
+    <p class="small text-secondary mb-0">
+      {% if ultimo_analisis %}
+        <i class="bi bi-clock-history"></i> Último análisis: {{ ultimo_analisis.ejecutado|date:"d/m/Y" }},
+        con imágenes del {{ ultimo_analisis.imagen_antes.vuelo.fecha_vuelo|date:"d/m/Y" }} y del {{ ultimo_analisis.imagen_despues.vuelo.fecha_vuelo|date:"d/m/Y" }}.
+        {% if ultimo_analisis.en_revision %}
+          {# RF-003: el cliente no ve detecciones sin confirmar, tampoco cuántas hay. #}
+          {% if user.es_concesionario %}<strong>Todavía está en revisión</strong> por un analista.
+          {% else %}<strong>{{ ultimo_analisis.en_revision }} zona{{ ultimo_analisis.en_revision|pluralize }} en revisión.</strong>{% endif %}
+        {% endif %}
+      {% else %}
+        <i class="bi bi-hourglass"></i> Todavía no se analizó ninguna imagen{% if user.es_concesionario %} de tus concesiones{% endif %}.
+      {% endif %}
+    </p>
   </div>
 </div>
 
@@ -30,7 +43,7 @@
           <small class="text-secondary">{{ a.concesion.nombre }} · {{ a.fecha_deteccion|date:"d/m/Y" }}</small>
         </a>
       {% empty %}
-        <p class="text-secondary">Sin alertas por ahora.</p>
+        <p class="text-secondary">{% if ultimo_analisis.en_revision %}El último análisis todavía está en revisión.{% elif ultimo_analisis %}Sin alertas en lo analizado hasta ahora.{% else %}Las alertas aparecerán aquí después del primer análisis.{% endif %}</p>
       {% endfor %}
     </div>
   </div>

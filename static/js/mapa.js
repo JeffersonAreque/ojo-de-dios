@@ -88,12 +88,16 @@ function crearMapa(idContenedor, opciones = {}) {
 
   const leyenda = L.control({ position: "bottomright" });
   leyenda.onAdd = () => {
-    const div = L.DomUtil.create("div", "leyenda");
+    // Plegable: en el celular empieza cerrada para no tapar un tercio del mapa.
+    const div = L.DomUtil.create("details", "leyenda");
+    div.open = window.matchMedia("(min-width: 768px)").matches;
     div.innerHTML =
+      `<summary>Leyenda</summary>` +
       `<span style="background:${COLOR_GRAVEDAD.alta}"></span>Gravedad alta<br>` +
       `<span style="background:${COLOR_GRAVEDAD.media}"></span>Gravedad media<br>` +
       `<span style="background:${COLOR_GRAVEDAD.baja}"></span>Gravedad baja<br>` +
       `<i class="linea-limite"></i>Límite de concesión`;
+    L.DomEvent.disableClickPropagation(div);
     return div;
   };
   leyenda.addTo(mapa);
