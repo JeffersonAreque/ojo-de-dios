@@ -51,9 +51,24 @@ Cada etapa del plan de mejora actualiza esta tabla. Un hallazgo se marca como ce
 | C2 Valores inseguros por defecto | ✅ Cerrado | Etapa 1a | `ConfiguracionSeguraTests` y `DemoSoloEnDesarrolloTests` |
 | A1 Aislamiento sin pruebas | ✅ Cerrado | Etapa 1a | `AislamientoEntreClientesTests`, con 2 concesionarias completas. Los 3 mutantes (sin aislamiento, Excel sin filtro, archivos sin permiso) ahora mueren |
 | M1 Error 500 con parámetros malformados | ✅ Cerrado | Etapa 1a | `EntradasMalformadasTests` |
-| Resto | Pendiente | Etapas 1b a 4 | — |
+| M9 Dependencias sin fijar | ✅ Cerrado (adelantado) | Etapa 1a | `requirements.lock` con hashes; la CI instala con `--require-hashes --only-binary :all:` |
+| M6 Autenticación débil (límite de intentos) | ✅ Cerrado | Etapa 1b | `LimiteDeIntentosTests`: límite por usuario y por IP, también en `/admin/login/`. MFA queda fuera de alcance |
+| M4 Revisión sin rastro ni bloqueo | ✅ Cerrado | Etapa 1b | `HistorialDeRevisionTests`: historial inmutable, `select_for_update` y correcciones con motivo |
+| M7 Ubicaciones enviadas a terceros | ✅ Cerrado | Etapa 1b | Medido en el navegador: 0 peticiones a Nominatim al abrir o mover el mapa; 1 solo al pulsar «¿Qué lugar es?» (no hay pruebas automáticas de JavaScript) |
+| Resto | Pendiente | Etapas 2 a 4 | — |
+
+**Corrección a M7:** el letrero que consultaba Nominatim solo existía en la pantalla *Nueva concesión*, que usa el analista, no en todos los mapas como decía la primera versión de esta auditoría.
 
 **Nota sobre C1:** los archivos nuevos se guardan con nombres aleatorios (UUID). Los archivos que ya existían conservan su nombre, pero también pasan por la vista con permisos, así que ya no son públicos.
+
+### Hallazgos nuevos encontrados durante las etapas
+
+| # | Hallazgo | Gravedad | Estado |
+|---|---|---|---|
+| N1 | Los scripts se versionan a mano (`mapa.js?v=7`). Si alguien olvida subir el número, los usuarios siguen ejecutando el código anterior. Ocurrió en la etapa 1b. | Media | Pendiente: etapa 2a (nombres con hash de contenido) |
+| N2 | Un usuario con sesión iniciada que abre `/login/` ve una página vacía en lugar de ser redirigido. | Baja | Pendiente: etapa 4 |
+| N3 | En la prueba de M7, el navegador mostró la página vieja hasta que se desregistró el service worker. No se pudo reproducir de forma concluyente: falta revisar las cabeceras de caché de las páginas con sesión. | Media (sin confirmar) | Pendiente: etapa 2a |
+| N4 | SonarCloud estaba instalado en el repositorio, pero no lo documentaba ningún archivo del proyecto. La primera versión de la CI escondía un YAML inválido: GitHub no ejecutaba las pruebas y el resumen del PR igual se veía en verde. | Proceso | Corregido: antes de fusionar se verifica la ejecución del commit exacto |
 
 ---
 
@@ -172,7 +187,7 @@ Ver la sección 6. Lo principal:
 | M4 | **La revisión del analista no deja rastro ni admite corrección.** No hay historial de cambios. Una confirmación equivocada solo se puede corregir desde el admin, sin dejar huella. No hay bloqueo, así que dos analistas pueden revisar a la vez. | [V] la segunda decisión se ignora con un aviso; [C] `alertas/models.py:58` |
 | M5 | **Los técnicos y analistas ven todas las concesiones de todos los clientes.** No existe una asignación de personal a clientes. El analista también registra concesionarias, que es una función comercial. Puede ser intencional; hay que decidirlo. | [C] `cuentas/permisos.py:23-28` |
 | M6 | **Autenticación débil.** No hay límite de intentos de inicio de sesión ni bloqueo. Solo se valida la longitud mínima de la contraseña. No hay MFA para el administrador. | [C] `settings.py:76-78` |
-| M7 | **Se envían a terceros las ubicaciones de los clientes.** El geocodificador inverso de Nominatim recibe las coordenadas del centro del mapa cada vez que se mueve, con 1 s de espera. Eso incumple su política de uso en producción y revela a un tercero dónde están las concesiones. | [C] `static/js/mapa.js:197,208` |
+| M7 | **Se envían a terceros las ubicaciones de los clientes.** En *Nueva concesión*, el geocodificador inverso de Nominatim recibe las coordenadas del centro del mapa cada vez que se mueve, con 1 s de espera. Eso incumple su política de uso en producción y revela a un tercero dónde están las concesiones. | [C] `static/js/mapa.js:197,208` |
 | M8 | **El PDF técnico dice "Sentinel-2 L2A, 10 m por píxel" para cualquier imagen satelital.** Es un documento que se entrega a ARFFS/SERFOR, así que los metadatos deben salir de la imagen real. | [C] `reporte_datos.py:162-163` |
 | M9 | **Dependencias sin fijar.** `requirements.txt` solo usa rangos y no hay archivo de bloqueo. En esta auditoría se instaló OpenCV 5.1 y NumPy 2.5, versiones mayores que pueden no ser las del autor. El README pide Python 3.12+, pero el equipo tiene 3.14 por defecto. | [V] |
 
