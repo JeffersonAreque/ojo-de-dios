@@ -24,6 +24,17 @@ from concesiones.geo import METROS_POR_GRADO, metros_por_grado_lon
 LADO_MAXIMO_PX = 3000
 UMBRAL_MIN, UMBRAL_MAX = 0.03, 0.35
 
+# Escalas fisicas del metodo (M2 de la auditoria): estan en metros para que el resultado no
+# dependa de la resolucion de la imagen (dron de centimetros, satelite de metros).
+# Las imagenes mas finas que RESOLUCION_TRABAJO_M se remuestrean a esa resolucion: para zonas
+# de 300 m2 o mas y trochas de 3 a 5 m sobra, y mantiene acotado el costo de la morfologia.
+RESOLUCION_TRABAJO_M = 1.0
+SUAVIZADO_SIGMA_M = 4.0  # quita la textura de copas y sombras sueltas del indice de verdor
+APERTURA_M = 3.0         # borra pixeles sueltos; conserva trochas de 3 m o mas
+CIERRE_M = 25.0          # une fragmentos de una misma zona separados por menos de esto
+# Minimos en pixeles: con imagenes gruesas no se puede ir por debajo del ruido de un pixel.
+SIGMA_MINIMO_PX, APERTURA_MINIMA_PX, CIERRE_MINIMO_PX = 1.1, 3, 7
+
 
 @dataclass
 class Limites:
@@ -111,6 +122,20 @@ def recortar(img, lim, caja):
     return img[y0:y1, x0:x1]
 
 
+def nucleo_px(metros, m_por_px, minimo_px):
+    """Lado impar en pixeles de un elemento de `metros`, nunca menor que `minimo_px`."""
+    lado = max(minimo_px, round(metros / m_por_px))
+    return lado if lado % 2 else lado + 1
+
+
+def a_resolucion_de_trabajo(img, m_por_px):
+    """Remuestrea a RESOLUCION_TRABAJO_M si la imagen es mas fina. Devuelve (imagen, m/px)."""
+    if m_por_px >= RESOLUCION_TRABAJO_M:
+        return img, m_por_px
+    factor = m_por_px / RESOLUCION_TRABAJO_M
+    return cv2.resize(img, None, fx=factor, fy=factor, interpolation=cv2.INTER_AREA), RESOLUCION_TRABAJO_M
+
+
 def reducir(img):
     lado = max(img.shape[:2])
     if lado <= LADO_MAXIMO_PX:
@@ -158,15 +183,18 @@ def comparar(img_antes, lim_antes, img_despues, lim_despues, area_minima_m2=300,
     despues = recortar(img_despues, lim_despues, caja)
     if antes.size == 0 or despues.size == 0:
         raise ErrorAnalisis("La zona en común es demasiado pequeña.")
+    antes, _ = a_resolucion_de_trabajo(antes, min(caja.ancho_m / antes.shape[1], caja.alto_m / antes.shape[0]))
     despues = cv2.resize(despues, (antes.shape[1], antes.shape[0]), interpolation=cv2.INTER_AREA)
 
     alto, ancho = antes.shape[:2]
     m_por_px_x = caja.ancho_m / ancho
     m_por_px_y = caja.alto_m / alto
     area_px_m2 = m_por_px_x * m_por_px_y
+    m_por_px = (m_por_px_x + m_por_px_y) / 2
 
-    exg_antes = cv2.GaussianBlur(indice_verdor(antes), (5, 5), 0)
-    exg_despues = cv2.GaussianBlur(indice_verdor(despues), (5, 5), 0)
+    sigma = max(SIGMA_MINIMO_PX, SUAVIZADO_SIGMA_M / m_por_px)
+    exg_antes = cv2.GaussianBlur(indice_verdor(antes), (0, 0), sigma)
+    exg_despues = cv2.GaussianBlur(indice_verdor(despues), (0, 0), sigma)
     umbral_antes = umbral_vegetacion(exg_antes)
     umbral_despues = umbral_vegetacion(exg_despues)
     veg_antes = exg_antes > umbral_antes
@@ -183,8 +211,10 @@ def comparar(img_antes, lim_antes, img_despues, lim_despues, area_minima_m2=300,
 
     perdida = (veg_antes & ~veg_despues & dentro).astype(np.uint8) * 255
     # apertura pequena para no borrar trochas delgadas; cierre mayor para unir fragmentos
-    perdida = cv2.morphologyEx(perdida, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)))
-    perdida = cv2.morphologyEx(perdida, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7)))
+    apertura = nucleo_px(APERTURA_M, m_por_px, APERTURA_MINIMA_PX)
+    cierre = nucleo_px(CIERRE_M, m_por_px, CIERRE_MINIMO_PX)
+    perdida = cv2.morphologyEx(perdida, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (apertura, apertura)))
+    perdida = cv2.morphologyEx(perdida, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (cierre, cierre)))
 
     contornos, _ = cv2.findContours(perdida, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
 
