@@ -5,6 +5,8 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
+from concesiones.geo import metros_por_grado_lon
+
 
 def ruta_imagen(instancia, nombre_original):
     """vuelos/AAAA/MM/<uuid>.<ext>: el nombre original (que puede revelar al cliente) no se guarda."""
@@ -53,6 +55,14 @@ class Imagen(models.Model):
 
     def __str__(self):
         return f"Imagen {self.pk} · {self.vuelo}"
+
+    @property
+    def resolucion_m(self):
+        """Metros por pixel (en sentido este-oeste), calculados de la georreferencia; None si no hay datos."""
+        if not self.ancho_px:
+            return None
+        lat_media = (self.norte + self.sur) / 2
+        return (self.este - self.oeste) * metros_por_grado_lon(lat_media) / self.ancho_px
 
     @property
     def limites_leaflet(self):

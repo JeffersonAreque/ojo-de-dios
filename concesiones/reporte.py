@@ -6,6 +6,7 @@
 El contenido (cifras, conclusiones, recomendaciones) sale de reporte_datos.py.
 """
 import io
+import re
 
 import cv2
 import numpy as np
@@ -30,7 +31,7 @@ from reportlab.platypus import (
 
 from analisis.comparador import ruta_recorte
 
-from .reporte_datos import a_utm, nombre, num, preparar_informe
+from .reporte_datos import a_utm, nombre, num, preparar_informe, texto
 
 VERDE = colors.HexColor("#12372A")
 HOJA = colors.HexColor("#2F7D4F")
@@ -73,8 +74,8 @@ def estilos(base=9.5):
 
 # ---------------------------------------------------------------- piezas comunes
 
-def _puntos(texto):
-    return np.array([[float(v) for v in p.split(",")] for p in texto.split()], np.int32)
+def _puntos(cadena):
+    return np.array([[float(v) for v in p.split(",")] for p in cadena.split()], np.int32)
 
 
 def _imagen(inf, cual, ancho_mm, con_zonas=True, alto_max_mm=None):
@@ -196,8 +197,8 @@ def _leyenda(e, ancho_total):
     items = [("Límite de la concesión", colors.HexColor("#E8C300")), ("Gravedad alta", PERDIDA),
              ("Gravedad media", NARANJA), ("Gravedad baja", AMARILLO)]
     fila, anchos, est = [], [], [("LEFTPADDING", (0, 0), (-1, -1), 0), ("VALIGN", (0, 0), (-1, -1), "MIDDLE")]
-    for i, (texto, color) in enumerate(items):
-        fila += ["", Paragraph(texto, e["peq"])]
+    for i, (leyenda, color) in enumerate(items):
+        fila += ["", Paragraph(leyenda, e["peq"])]
         anchos += [5 * mm, ancho_total / 4 - 5 * mm]
         est += [("LINEBELOW", (2 * i, 0), (2 * i, 0), 2.5, color), ("BOTTOMPADDING", (2 * i, 0), (2 * i, 0), 5)]
     t = Table([fila], colWidths=anchos)
@@ -220,9 +221,10 @@ def _ficha(pares, e, ancho_total, cols=2):
 def _datos_generales(inf):
     c, cli = inf.concesion, inf.cliente
     este, norte, zona = a_utm(*inf.centro)
-    return [("Titular", cli.razon_social), ("RUC", cli.ruc), ("Concesión", c.nombre), ("N.° de contrato", c.codigo_contrato),
+    return [("Titular", texto(cli.razon_social)), ("RUC", texto(cli.ruc)), ("Concesión", texto(c.nombre)),
+            ("N.° de contrato", texto(c.codigo_contrato)),
             ("Tipo", c.get_tipo_display()), ("Superficie", f"{num(float(c.area_ha))} ha"),
-            ("Ubicación", f"Madre de Dios · {c.sector}" if c.sector else "Madre de Dios"),
+            ("Ubicación", f"Madre de Dios · {texto(c.sector)}" if c.sector else "Madre de Dios"),
             (f"Punto central (UTM {zona})", f"{este} E · {norte} N")]
 
 
@@ -271,7 +273,7 @@ def _formato_tecnico(inf):
     asunto = (f"Pérdida de cobertura forestal entre {inf.fecha_antes:%d/%m/%Y} y {inf.fecha_despues:%d/%m/%Y}"
               if inf.analisis else "Estado de vigilancia de la concesión")
     memo = Table([[Paragraph(f"<b>{k}</b>", e["txt"]), Paragraph(v, e["txt"])] for k, v in [
-        ("A", f"{inf.cliente.razon_social}, titular de la {inf.concesion.nombre}"),
+        ("A", f"{texto(inf.cliente.razon_social)}, titular de la {texto(inf.concesion.nombre)}"),
         ("DE", "Ojo de Dios · Área de análisis forestal"), ("ASUNTO", asunto), ("FECHA", f"{inf.emitido:%d/%m/%Y}")]],
         colWidths=[24 * mm, util - 24 * mm])
     memo.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 2),
@@ -318,8 +320,9 @@ def _formato_resumen(inf):
         c.restoreState()
         _pie(c, doc, inf, ancho)
 
-    h = [Paragraph(inf.concesion.nombre, e["h1"]),
-         Paragraph(f"{inf.cliente.razon_social} · RUC {inf.cliente.ruc} · {num(float(inf.concesion.area_ha))} ha", e["peq"]),
+    h = [Paragraph(texto(inf.concesion.nombre), e["h1"]),
+         Paragraph(f"{texto(inf.cliente.razon_social)} · RUC {texto(inf.cliente.ruc)} · {num(float(inf.concesion.area_ha))} ha",
+                   e["peq"]),
          Spacer(1, 4 * mm)]
     if not inf.analisis:
         return h + _sin_analisis(e), encabezado, encabezado, A4
@@ -354,5 +357,7 @@ def generar_reporte(concesion, usuario, formato="resumen"):
                             bottomMargin=18 * mm, title=f"{FORMATOS[formato]} · {concesion.nombre}", author="Ojo de Dios")
     doc.build(historia, onFirstPage=primera, onLaterPages=siguientes)
     prefijo = "resumen" if formato == "resumen" else "informe_tecnico"
-    archivo = f"{prefijo}_{concesion.codigo_contrato.replace('/', '-')}_{inf.emitido:%Y%m%d}.pdf"
+    # Solo caracteres seguros: el nombre va entre comillas en la cabecera Content-Disposition.
+    codigo = re.sub(r"[^A-Za-z0-9._-]+", "-", concesion.codigo_contrato).strip("-") or "concesion"
+    archivo = f"{prefijo}_{codigo}_{inf.emitido:%Y%m%d}.pdf"
     return pdf.getvalue(), archivo

@@ -7,6 +7,7 @@ mismo contenido.
 import hashlib
 import math
 from dataclasses import dataclass, field
+from xml.sax.saxutils import escape
 
 from django.conf import settings
 from django.utils import timezone
@@ -29,8 +30,17 @@ def mes(fecha):
     return f"{MESES[fecha.month - 1]} de {fecha.year}"
 
 
+def texto(valor):
+    """Dato escrito por un usuario, listo para un Paragraph de ReportLab.
+
+    ReportLab interpreta marcado (<b>, <img src=...>): sin escapar, un "<" rompe el PDF y un
+    <img> hace que el servidor pida una URL ajena. Todo campo de formulario pasa por aqui.
+    """
+    return escape(str(valor))
+
+
 def nombre(usuario):
-    return (usuario.get_full_name() or usuario.username) if usuario else "—"
+    return texto(usuario.get_full_name() or usuario.username) if usuario else "—"
 
 
 def a_utm(lat, lon):
@@ -153,14 +163,23 @@ def _redactar(inf):
     fa, fd = inf.fecha_antes, inf.fecha_despues
     margen = int(settings.ANALISIS_MARGEN_M)
 
-    inf.objetivo = (f"Detectar y cuantificar la pérdida de cobertura forestal en la {c.nombre} y en su franja de "
+    inf.objetivo = (f"Detectar y cuantificar la pérdida de cobertura forestal en la {texto(c.nombre)} y en su franja de "
                     f"vigilancia de {margen} m, entre {mes(fa)} y {mes(fd)}.")
 
     imagen = a.imagen_despues
-    es_satelite = imagen.fuente == imagen.Fuente.SATELITE
+    # Solo lo que consta en los datos: la fuente registrada en el vuelo y la resolución que sale
+    # de la georreferencia (M8: antes se afirmaba "Sentinel-2, 10 m" para toda imagen satelital).
+    detalle_fuente = f" ({texto(imagen.vuelo.dron)})" if imagen.vuelo.dron else ""
+    resolucion = imagen.resolucion_m
+    if resolucion is None:
+        texto_resolucion = "No registrada"
+    elif resolucion >= 1:
+        texto_resolucion = f"{num(resolucion)} m por píxel, calculada de la georreferencia"
+    else:
+        texto_resolucion = f"{num(resolucion * 100, 0)} cm por píxel, calculada de la georreferencia"
     inf.metodologia = [
-        ("Fuente de imágenes", f"{imagen.get_fuente_display()}" + (" Sentinel-2 L2A, color verdadero" if es_satelite else "")),
-        ("Resolución", "10 m por píxel" if es_satelite else "Según el ortomosaico del vuelo"),
+        ("Fuente de imágenes", imagen.get_fuente_display() + detalle_fuente),
+        ("Resolución", texto_resolucion),
         ("Fechas comparadas", f"{fa:%d/%m/%Y} (antes) y {fd:%d/%m/%Y} (después)"),
         ("Área analizada", f"{num(inf.ha_vigilada, 0)} ha (concesión de {num(float(c.area_ha))} ha + franja de {margen} m)"),
         ("Método", "Índice de verdor ExG con umbral automático por imagen (Otsu); se marcan las zonas que "

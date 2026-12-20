@@ -3,12 +3,9 @@
 Cada escenario parte del par sintético de analisis/sintetico.py: 900 x 900 px sobre ~3,3 km,
 unos 3,6 m por píxel, con tres cambios reales (dos claros de minería y una trocha).
 
-Los escenarios marcados con expectedFailure son limitaciones CONOCIDAS del método ExG + Otsu
-que la etapa 3b debe corregir. Cuando se corrijan, la prueba pasará, unittest la informará
-como "unexpected success" y habrá que quitar la marca: la suite no deja olvidar el arreglo.
+Nubes y temporada seca se corrigieron en la etapa 3b: máscara de nubes y regla de pérdida
+de verdor CON aclarado del suelo. Ver docs/ROBUSTEZ.md.
 """
-import unittest
-
 import cv2
 import numpy as np
 from django.test import SimpleTestCase
@@ -65,22 +62,59 @@ class EscenariosDeRobustezTests(SimpleTestCase):
         bruma = cv2.addWeighted(self.antes, 0.6, np.full_like(self.antes, 200), 0.4, 0)
         self.assertSinFalsasAlarmas(self.detectar(bruma))
 
-    # ---------------------------------------------------------------- limitaciones conocidas (etapa 3b)
+    # ---------------------------------------------------------------- nubes y temporada (etapa 3b)
 
-    @unittest.expectedFailure
-    def test_una_nube_no_se_confunde_con_deforestacion(self):
-        nube = self.antes.copy()
-        cv2.circle(nube, (450, 300), 70, (235, 235, 235), -1)
-        self.assertSinFalsasAlarmas(self.detectar(cv2.GaussianBlur(nube, (31, 31), 0)))
+    @staticmethod
+    def con_nube(img, centro, radio):
+        nube = img.copy()
+        cv2.circle(nube, centro, radio, (235, 235, 235), -1)
+        return cv2.GaussianBlur(nube, (31, 31), 0)
 
-    @unittest.expectedFailure
-    def test_el_dosel_seco_no_se_confunde_con_deforestacion(self):
-        seco = self.antes.astype(np.int16)
+    @staticmethod
+    def secar(img):
+        seco = img.astype(np.int16)
         seco[..., 2] += 35
         seco[..., 1] -= 10
-        self.assertSinFalsasAlarmas(self.detectar(np.clip(seco, 0, 255).astype(np.uint8)))
+        return np.clip(seco, 0, 255).astype(np.uint8)
 
-    @unittest.expectedFailure
+    def test_una_nube_no_se_confunde_con_deforestacion(self):
+        r = self.detectar(self.con_nube(self.antes, (450, 300), 70))
+        self.assertSinFalsasAlarmas(r)
+        # Y se informa cuánto de la zona no se pudo ver: ~1,5 % (círculo de r=70 px en 900 x 900).
+        self.assertGreater(r.nubes_pct, 1.0)
+
+    def test_sin_nubes_no_se_informa_cobertura_nubosa(self):
+        self.assertEqual(self.referencia.nubes_pct, 0)
+
+    def test_con_media_escena_nublada_se_detecta_lo_visible(self):
+        # La mitad superior tapada; la trocha (abajo) sigue a la vista y debe detectarse.
+        nublada = self.despues.copy()
+        nublada[:450, :] = (235, 235, 235)
+        r = self.detectar(nublada)
+        self.assertIn("trocha", {d.tipo_cambio for d in r.detecciones})
+        self.assertGreater(r.nubes_pct, 45)
+
+    def test_una_nube_grande_no_altera_el_umbral_de_la_imagen(self):
+        nublada = self.despues.copy()
+        nublada[:450, :] = (235, 235, 235)
+        self.assertAlmostEqual(self.detectar(nublada).umbral[1], self.referencia.umbral[1], delta=0.03)
+
+    def test_los_pixeles_sin_datos_no_cuentan(self):
+        # Al reproyectar un GeoTIFF real quedan bordes negros (sin datos): no son "suelo sin bosque".
+        # Medido en un par Sentinel-2 de La Pampa: el 19,7 % de la imagen era borde sin datos.
+        recortada = self.antes.copy()
+        recortada[:, 700:] = 0
+        r = self.detectar(recortada)
+        self.assertSinFalsasAlarmas(r)
+        self.assertAlmostEqual(r.cobertura_despues_pct, r.cobertura_antes_pct, delta=2)
+
+    def test_el_dosel_seco_no_se_confunde_con_deforestacion(self):
+        self.assertSinFalsasAlarmas(self.detectar(self.secar(self.antes)))
+
+    def test_en_temporada_seca_los_cambios_reales_se_siguen_detectando(self):
+        r = self.detectar(self.secar(self.despues))
+        self.assertEqual(sorted(d.tipo_cambio for d in r.detecciones), ["perdida", "perdida", "trocha"])
+
     def test_una_nube_sobre_un_cambio_no_infla_el_area(self):
         tapada = self.despues.copy()
         cv2.circle(tapada, (int(900 * 0.62), int(900 * 0.55)), 90, (235, 235, 235), -1)

@@ -6,7 +6,10 @@ Metodo (version 1 del piloto):
      y un umbral automatico (Otsu) para cada fecha:
          ExG = 2g - r - b,  con r, g, b = R/(R+G+B) ...
      La vegetacion tiene ExG alto; suelo desnudo, agua turbia o trochas, bajo.
-  3. Pixel con vegetacion antes y sin vegetacion despues = perdida.
+  3. Pixel con vegetacion antes, sin vegetacion despues Y mas claro que antes = perdida.
+     El aclarado separa el suelo expuesto (arena, tierra: mucho mas claro que el dosel) del
+     bosque que solo cambio de color en temporada seca (pierde verdor, pero no se aclara).
+     Las nubes se enmascaran: lo que no se ve no se cuenta como perdida.
   4. Se limpian los pixeles sueltos (morfologia) y se agrupan en zonas.
   5. Cada zona con area minima se convierte en una deteccion con
      coordenadas, area en m2, tipo de cambio y gravedad.
@@ -32,6 +35,14 @@ RESOLUCION_TRABAJO_M = 1.0
 SUAVIZADO_SIGMA_M = 4.0  # quita la textura de copas y sombras sueltas del indice de verdor
 APERTURA_M = 3.0         # borra pixeles sueltos; conserva trochas de 3 m o mas
 CIERRE_M = 25.0          # une fragmentos de una misma zona separados por menos de esto
+# Perdida = verdor perdido + suelo al menos 30 % mas claro que antes, medido respecto de la
+# mediana de cada escena (asi no influyen la exposicion ni la bruma). Medido en la escena de
+# prueba: el dosel seco queda en 1,00-1,02; la arena de mineria, en 1,87 o mas.
+ACLARADO_MIN = 1.3
+# Nube en color verdadero: muy clara y casi sin color (HSV de 0 a 255). La arena de mineria es
+# clara pero con color (saturacion ~64). Se agrega un margen para los bordes difusos.
+NUBE_BRILLO_MIN, NUBE_SATURACION_MAX = 210, 30
+NUBE_MARGEN_M = 60.0
 # Minimos en pixeles: con imagenes gruesas no se puede ir por debajo del ruido de un pixel.
 SIGMA_MINIMO_PX, APERTURA_MINIMA_PX, CIERRE_MINIMO_PX = 1.1, 3, 7
 
@@ -81,6 +92,7 @@ class Resultado:
     umbral: tuple
     detecciones: list = field(default_factory=list)
     imagen_resultado: np.ndarray = None
+    nubes_pct: float = 0.0  # parte de la zona analizada que no se pudo ver
 
     @property
     def area_perdida_m2(self):
@@ -96,6 +108,21 @@ def indice_verdor(img_bgr):
     b, g, r = cv2.split(img)
     total = b + g + r
     return (2 * g - r - b) / total
+
+
+def mascara_nubes(img_bgr):
+    hsv = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2HSV)
+    return (hsv[..., 2] >= NUBE_BRILLO_MIN) & (hsv[..., 1] <= NUBE_SATURACION_MAX)
+
+
+def brillo_relativo(img_bgr, visible):
+    """Brillo de cada pixel respecto de la mediana de lo visible (1 = tipico de la escena).
+
+    Solo lo visible: con media escena nublada, la mediana de toda la imagen seria la de la nube
+    y el suelo recien expuesto dejaria de parecer mas claro.
+    """
+    gris = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    return gris / max(float(np.median(gris[visible])), 1.0)
 
 
 def umbral_vegetacion(indice):
@@ -193,12 +220,24 @@ def comparar(img_antes, lim_antes, img_despues, lim_despues, area_minima_m2=300,
     m_por_px = (m_por_px_x + m_por_px_y) / 2
 
     sigma = max(SIGMA_MINIMO_PX, SUAVIZADO_SIGMA_M / m_por_px)
+    margen = nucleo_px(2 * NUBE_MARGEN_M, m_por_px, 3)
+    nubes = cv2.dilate((mascara_nubes(antes) | mascara_nubes(despues)).astype(np.uint8),
+                       cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (margen, margen))).astype(bool)
+    # Negro puro = sin datos (bordes que deja la reproyeccion de un GeoTIFF): tampoco se ve.
+    sin_datos = (antes.max(axis=2) == 0) | (despues.max(axis=2) == 0)
+    visible = ~nubes & ~sin_datos
+
     exg_antes = cv2.GaussianBlur(indice_verdor(antes), (0, 0), sigma)
     exg_despues = cv2.GaussianBlur(indice_verdor(despues), (0, 0), sigma)
-    umbral_antes = umbral_vegetacion(exg_antes)
-    umbral_despues = umbral_vegetacion(exg_despues)
+    if not visible.any():
+        raise ErrorAnalisis("Las nubes cubren toda la zona en común.")
+    # El umbral se calcula solo con lo visible: una nube grande no debe arrastrar a Otsu.
+    umbral_antes = umbral_vegetacion(exg_antes[visible])
+    umbral_despues = umbral_vegetacion(exg_despues[visible])
     veg_antes = exg_antes > umbral_antes
     veg_despues = exg_despues > umbral_despues
+    aclarado = (cv2.GaussianBlur(brillo_relativo(despues, visible), (0, 0), sigma)
+                / np.maximum(cv2.GaussianBlur(brillo_relativo(antes, visible), (0, 0), sigma), 1e-3))
 
     if zona is not None:
         if caja.interseccion(zona) is None:
@@ -209,7 +248,7 @@ def comparar(img_antes, lim_antes, img_despues, lim_despues, area_minima_m2=300,
     dentro = np.zeros((alto, ancho), bool)
     dentro[y0:y1, x0:x1] = True
 
-    perdida = (veg_antes & ~veg_despues & dentro).astype(np.uint8) * 255
+    perdida = (veg_antes & ~veg_despues & (aclarado >= ACLARADO_MIN) & visible & dentro).astype(np.uint8) * 255
     # apertura pequena para no borrar trochas delgadas; cierre mayor para unir fragmentos
     apertura = nucleo_px(APERTURA_M, m_por_px, APERTURA_MINIMA_PX)
     cierre = nucleo_px(CIERRE_M, m_por_px, CIERRE_MINIMO_PX)
@@ -240,16 +279,21 @@ def comparar(img_antes, lim_antes, img_despues, lim_despues, area_minima_m2=300,
 
     marcada = despues.copy()
     capa = marcada.copy()
+    capa[nubes & dentro] = (230, 200, 120)  # celeste: zona que no se pudo ver
     cv2.drawContours(capa, validos, -1, (0, 0, 255), thickness=cv2.FILLED)
     marcada = cv2.addWeighted(capa, 0.35, marcada, 0.65, 0)
     cv2.drawContours(marcada, validos, -1, (0, 0, 255), thickness=2)
     if zona is not None:
         cv2.rectangle(marcada, (x0, y0), (x1 - 1, y1 - 1), (0, 255, 255), 2)
 
+    vista = dentro & visible
+    if not vista.any():
+        raise ErrorAnalisis("Las nubes cubren toda la concesión.")
     return Resultado(
-        cobertura_antes_pct=round(float(veg_antes[dentro].mean()) * 100, 2),
-        cobertura_despues_pct=round(float(veg_despues[dentro].mean()) * 100, 2),
+        cobertura_antes_pct=round(float(veg_antes[vista].mean()) * 100, 2),
+        cobertura_despues_pct=round(float(veg_despues[vista].mean()) * 100, 2),
         umbral=(round(umbral_antes, 3), round(umbral_despues, 3)),
         detecciones=detecciones,
         imagen_resultado=marcada,
+        nubes_pct=round(float(nubes[dentro].mean()) * 100, 1),
     )
