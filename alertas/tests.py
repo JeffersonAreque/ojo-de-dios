@@ -132,6 +132,30 @@ class FlujoAlertasTests(TestCase):
             self.assertEqual(respuesta["Content-Type"], "application/pdf")
             self.assertTrue(respuesta.content.startswith(b"%PDF"))
 
+    def preparar_informe_satelital(self, descripcion_fuente=""):
+        from analisis.models import Analisis
+        from concesiones.reporte_datos import preparar_informe
+        analisis = Analisis.objects.first()
+        Alerta.objects.filter(analisis=analisis).first().revisar(Usuario.objects.get(username="analista"), confirmar=True)
+        imagen = analisis.imagen_despues
+        imagen.fuente = imagen.Fuente.SATELITE
+        imagen.save()
+        imagen.vuelo.dron = descripcion_fuente
+        imagen.vuelo.save()
+        return imagen, dict(preparar_informe(analisis.concesion, Usuario.objects.get(username="analista")).metodologia)
+
+    def test_el_informe_declara_la_resolucion_real_de_la_imagen(self):
+        # M8: antes decía "Sentinel-2 L2A, 10 m por píxel" para cualquier imagen satelital.
+        from analisis.detector import Limites
+        imagen, metodo = self.preparar_informe_satelital()
+        resolucion = Limites(imagen.norte, imagen.sur, imagen.este, imagen.oeste).ancho_m / imagen.ancho_px
+        self.assertIn(f"{resolucion:.1f}".replace(".", ",") + " m por píxel", metodo["Resolución"])
+        self.assertNotIn("Sentinel", metodo["Fuente de imágenes"])
+
+    def test_el_informe_nombra_la_fuente_registrada_en_el_vuelo(self):
+        _, metodo = self.preparar_informe_satelital("Sentinel-2 L2A")
+        self.assertIn("Sentinel-2 L2A", metodo["Fuente de imágenes"])
+
     def test_no_se_repite_un_analisis_de_las_mismas_fechas(self):
         from analisis.forms import AnalisisForm
         from analisis.models import Analisis
