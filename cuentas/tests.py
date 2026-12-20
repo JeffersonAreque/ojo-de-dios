@@ -325,6 +325,29 @@ class LimiteDeIntentosTests(TestCase):
             self.intentar("clave-comun", usuario=f"usuario{n}")
         self.assertContains(self.intentar("clave-correcta-1"), "Demasiados intentos")
 
+    def test_variantes_del_mismo_usuario_cuentan_como_uno_solo(self):
+        # Espacios y formas Unicode equivalentes (NFKC) llegan a authenticate() como "ana":
+        # también deben sumar al mismo contador, o el límite por usuario se esquiva.
+        for variante in ["ana", "ana ", " ana", "\uff41na", "a\uff4ea", "an\uff41", "ana  ", "  ana", "\uff41\uff4e\uff41", "ana\t"]:
+            self.intentar("mala", usuario=variante)
+        # El atacante también usa una variante en el intento que acierta.
+        r = self.intentar("clave-correcta-1", usuario="ana   ")
+        self.assertContains(r, "Demasiados intentos")
+        self.assertFalse(self.sesion_iniciada())
+
+    def test_el_usuario_legitimo_entra_desde_una_ip_conocida_aunque_lo_ataquen(self):
+        # Ya inició sesión antes desde su IP habitual.
+        self.client.post(reverse("login"), {"username": "ana", "password": "clave-correcta-1"}, REMOTE_ADDR="10.0.0.1")
+        self.client.logout()
+        for _ in range(10):  # un atacante desde otra IP falla 10 veces
+            self.client.post(reverse("login"), {"username": "ana", "password": "mala"}, REMOTE_ADDR="10.0.0.66")
+        r = self.client.post(reverse("login"), {"username": "ana", "password": "clave-correcta-1"}, REMOTE_ADDR="10.0.0.1")
+        self.assertEqual(r.status_code, 302)
+        self.client.logout()
+        # El atacante sigue bloqueado aunque acierte la clave.
+        r = self.client.post(reverse("login"), {"username": "ana", "password": "clave-correcta-1"}, REMOTE_ADDR="10.0.0.66")
+        self.assertContains(r, "Demasiados intentos")
+
     def test_el_mensaje_no_revela_si_el_usuario_existe(self):
         for _ in range(10):
             self.intentar("mala", usuario="no-existe")
