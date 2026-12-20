@@ -5,6 +5,18 @@ MVP de una plataforma B2B que detecta cambios en la cobertura forestal comparand
 Piloto: concesiones de ecoturismo en la zona de amortiguamiento de la Reserva Nacional Tambopata (Madre de Dios, Perú).
 Curso: Formulación y Evaluación de Proyectos de TI (UNAMAD, 2026).
 
+![Mapa general con la última fecha de análisis, las alertas por gravedad y el límite de la concesión](docs/img/app-inicio.jpg)
+
+| Detalle de una alerta: imágenes antes/después y revisión del analista | Detector sobre un par real de Sentinel-2 (2022 → 2024) |
+|---|---|
+| ![Detalle de alerta](docs/img/app-detalle-alerta.jpg) | ![Resultado del detector con Sentinel-2](docs/img/sentinel2-la-pampa-2022-2024.jpg) |
+
+**Documentación técnica:**
+- [Arquitectura](docs/ARQUITECTURA.md)
+- [Decisiones registradas (ADR)](docs/adr/)
+- [Robustez del detector](docs/ROBUSTEZ.md), con pruebas sintéticas y con Sentinel-2 real
+- [Auditoría y estado de cada hallazgo](docs/AUDITORIA.md)
+
 ## Qué hace (flujo del caso de uso CU-01)
 
 ```
@@ -27,18 +39,20 @@ Técnico                     Sistema                              Analista      
 
 ### Cómo funciona el análisis (`analisis/detector.py`)
 
-1. Recorta las dos imágenes a la zona geográfica que comparten.
-2. Calcula el índice **ExG = 2g − r − b** (con valores normalizados), alto para la vegetación y bajo para el suelo desnudo.
-3. Marca como **pérdida** los píxeles que tenían vegetación antes y ya no la tienen.
-4. Limpia el ruido (morfología) y agrupa la pérdida en zonas.
-5. A cada zona le asigna coordenadas, área en m², tipo (*claro*, *posible trocha*, *pérdida extensa*) y gravedad (baja, media o alta).
+1. Recorta las dos imágenes a la zona geográfica que comparten y las lleva a una resolución de trabajo de 1 m/px. Así el resultado no depende de si la imagen es de dron o de satélite ([ADR 0002](docs/adr/0002-resolucion-de-trabajo-1m.md)).
+2. Enmascara las **nubes** y los bordes **sin datos**. El porcentaje tapado se informa en el mensaje del análisis.
+3. Calcula el índice **ExG = 2g − r − b** (con valores normalizados), alto para la vegetación y bajo para el suelo desnudo. El umbral de Otsu se calcula solo con lo visible ([ADR 0001](docs/adr/0001-exg-en-vez-de-ndvi.md)).
+4. Marca como **pérdida** lo que tenía vegetación antes, ya no la tiene **y además se aclaró**. Así, el dosel seco o con sombra no cuenta como pérdida.
+5. Limpia el ruido con morfología medida en metros y agrupa la pérdida en zonas.
+6. A cada zona le asigna coordenadas, área en m², tipo (*claro*, *posible trocha*, *pérdida extensa*) y gravedad (baja, media o alta).
+7. Si las dos fechas caen en temporadas distintas (seca o de lluvias), el análisis lo avisa.
 
-Es procesamiento de imagen real, no simulado. El modelo de IA entrenado (segmentación) queda para la fase 2 y se comparará contra esta línea base.
+Es procesamiento de imagen real, no simulado. Sus límites están medidos en [docs/ROBUSTEZ.md](docs/ROBUSTEZ.md): por ejemplo, no detecta quemas y es sensible a desalineaciones de 2 px o más. El modelo de IA entrenado queda como trabajo futuro ([ADR 0004](docs/adr/0004-modelo-de-ia-como-trabajo-futuro.md)).
 
 ## Tecnología
 
 - **Backend:** Python 3.12+ y Django 5.2
-- **Base de datos:** PostgreSQL 16 (7 tablas, ver [docs/base-de-datos.md](docs/base-de-datos.md))
+- **Base de datos:** PostgreSQL 16 (9 tablas propias, ver [docs/base-de-datos.md](docs/base-de-datos.md))
 - **Análisis de imagen:** OpenCV y NumPy
 - **Interfaz:** plantillas Django, Bootstrap 5 y Leaflet. Las librerías van incluidas en `static/vendor`, así que la app funciona sin internet; solo el mapa base satelital necesita conexión.
 
@@ -115,7 +129,7 @@ python manage.py test
 ```
 
 Las pruebas cubren:
-- el detector (detecta claros y trocha, no da falsos positivos sin cambios, coordenadas válidas);
+- el detector: detecta claros y trochas, no da falsos positivos sin cambios, y aguanta nubes, sombra, bruma, dosel seco y cambios de escala (`analisis/test_robustez.py`);
 - la carga de GeoTIFF y el flujo de revisión del analista;
 - el **aislamiento entre clientes**: se crean dos concesionarias completas y se comprueba, URL por URL (páginas, reportes PDF, Excel y archivos de `media/`), que ninguna alcanza los datos de la otra;
 - la configuración segura (`DEBUG` desactivado por defecto y `SECRET_KEY` obligatoria fuera de desarrollo);
@@ -145,13 +159,17 @@ analisis/      detector de cambios (OpenCV) y servicio que crea las alertas
 alertas/       revisión, historial, exportación a Excel
 templates/     pantallas
 static/        CSS, JS del mapa y librerías locales
-docs/          base de datos, guion de la demo, cómo obtener imágenes reales
+docs/          arquitectura, ADR, robustez, auditoría, base de datos, guion de la demo
+herramientas/  scripts que no forman parte de la app (p. ej., descargar un par público de Sentinel-2)
 ```
 
-## Siguientes pasos (fuera del MVP)
+## Hoja de ruta
 
+- **Etapa 5: modelo de segmentación con IA** ([ADR 0004](docs/adr/0004-modelo-de-ia-como-trabajo-futuro.md)). Primero se arma un conjunto de evaluación con las alertas que revisan los analistas; después se compara un modelo contra el detector actual en ese mismo conjunto.
+- Análisis en una cola de tareas, fuera de la petición web (A3 en la auditoría).
+- Corregistro de las imágenes antes de compararlas, para tolerar desalineaciones.
 - Sincronización offline desde el campamento (cola local y envío por lotes)
-- Notificación por correo/SMS al confirmar una alerta
+- Notificación por correo/SMS al confirmar una alerta (hoy el concesionario la ve al entrar al sistema)
 - Reporte PDF por rango de fechas (RF-005)
 - Zonas de aprovechamiento y reforestación dentro de la concesión (RF-004)
 - Modelo de segmentación entrenado con imágenes etiquetadas de la zona

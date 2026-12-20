@@ -1,6 +1,6 @@
 # Base de datos
 
-PostgreSQL, 7 tablas del dominio. Django crea además sus tablas internas: sesiones, permisos y migraciones.
+PostgreSQL, 9 tablas propias: 7 del dominio, más el historial de revisiones y los intentos de acceso. Django crea además sus tablas internas: sesiones, permisos y migraciones.
 
 ```mermaid
 erDiagram
@@ -15,6 +15,8 @@ erDiagram
     ANALISIS ||--o{ ALERTA : "genera"
     CONCESION ||--o{ ALERTA : "recibe"
     USUARIO ||--o{ ALERTA : "revisa"
+    ALERTA ||--o{ REVISION_ALERTA : "historial"
+    USUARIO ||--o{ REVISION_ALERTA : "decide"
 
     USUARIO {
         bigint id PK
@@ -86,12 +88,29 @@ erDiagram
         bigint revisado_por_id FK
         timestamp fecha_revision
     }
+    REVISION_ALERTA {
+        bigint id PK
+        bigint alerta_id FK
+        varchar estado_anterior
+        varchar estado_nuevo
+        bigint revisado_por_id FK
+        text comentario
+        timestamp fecha
+    }
+    INTENTO_ACCESO {
+        bigint id PK
+        varchar usuario "normalizado; se borra a los 30 días"
+        inet ip
+        boolean exito
+        timestamp creado
+    }
 ```
 
 ## Decisiones de diseño
 
-- **Revisión dentro de la alerta.** No se creó una tabla aparte para la revisión: la alerta guarda su `estado` (pendiente, confirmada o descartada), quién la revisó y cuándo. Así se cumplen el RF-002 y el RF-003, y la Guía 4 ("pendiente de revisión hasta ser verificada") sin agregar una octava tabla.
-- **Geometría en JSON, no en PostGIS.** Los polígonos se guardan como JSON `[[lon, lat], …]` y los cálculos (área, punto dentro del polígono) se hacen en `concesiones/geo.py`. Esto evita instalar PostGIS/GDAL en Windows. Si el proyecto crece, se migra a PostGIS sin cambiar las pantallas.
+- **Estado en la alerta e historial aparte.** La alerta guarda su estado actual: pendiente, confirmada o descartada, con quién la revisó y cuándo. Cada decisión, y cada corrección con su motivo obligatorio, queda además en `revision_alerta`, que no se edita. Así una corrección no borra la decisión anterior (M4 en la auditoría). La revisión bloquea la fila (`select_for_update`) para que dos analistas no decidan a la vez.
+- **Intentos de acceso.** `intento_acceso` existe para el límite de intentos de inicio de sesión. Guarda el usuario normalizado y la IP, que son datos personales; por eso se borra a los 30 días.
+- **Geometría en JSON, no en PostGIS.** Ver el [ADR 0003](adr/0003-geometria-en-json-sin-postgis.md).
 - **Integridad.** Casi todas las relaciones usan `PROTECT`: no se puede borrar una concesión con vuelos, ni una imagen usada en un análisis. Así se conserva la trazabilidad de la evidencia (RNF-003).
 - **Aislamiento por cliente.** El usuario con rol concesionario está ligado a su `concesionaria`, y todas las consultas filtran por ella (`cuentas/permisos.py`).
 - **`alerta.concesion_id` está duplicado a propósito** (también se puede llegar a él por `analisis`) para filtrar el historial y el mapa rápido.

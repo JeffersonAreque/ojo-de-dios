@@ -39,7 +39,7 @@ class Usuario(AbstractUser):
 class IntentoAcceso(models.Model):
     """Cada intento de inicio de sesion, exitoso o fallido (limite de intentos y auditoria).
 
-    Guarda el usuario TAL COMO SE ESCRIBIO (exista o no) y la IP: son datos personales,
+    Guarda el usuario normalizado (exista o no, ver usuario_canonico) y la IP: son datos personales,
     por eso se borran solos a los 30 dias (cuentas/acceso.py).
     """
 
