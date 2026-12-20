@@ -17,7 +17,13 @@ if not SECRET_KEY:
         raise ImproperlyConfigured(
             "Falta SECRET_KEY. Defínela en .env (o usa DEBUG=1 solo en tu computadora). Para generar una: "
             "python -c \"from django.core.management.utils import get_random_secret_key as k; print(k())\"")
-    SECRET_KEY = "solo-para-desarrollo-no-usar-en-produccion"
+    # Desarrollo sin clave: se genera una al azar y se guarda en un archivo ignorado por git,
+    # para que las sesiones sobrevivan a los reinicios del servidor de desarrollo.
+    _archivo_clave = BASE_DIR / ".clave-desarrollo"
+    if not _archivo_clave.exists():
+        from django.core.management.utils import get_random_secret_key
+        _archivo_clave.write_text(get_random_secret_key(), encoding="utf-8")
+    SECRET_KEY = _archivo_clave.read_text(encoding="utf-8").strip()
 
 ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
 # Para abrir el sistema desde el celular con HTTPS (necesario para instalar la app) se puede usar un

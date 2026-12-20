@@ -12,6 +12,7 @@ import re
 from django.contrib.auth.decorators import login_required
 from django.core.files.storage import default_storage
 from django.http import FileResponse, Http404
+from django.views.decorators.http import require_safe
 
 from analisis.models import Analisis
 from vuelos.models import Imagen
@@ -38,6 +39,7 @@ def concesion_del_archivo(ruta):
     return None
 
 
+@require_safe  # solo GET y HEAD: los archivos se leen, nunca se modifican por esta ruta
 @login_required
 def servir_archivo(request, ruta):
     concesion_id = concesion_del_archivo(ruta)

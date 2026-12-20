@@ -67,8 +67,9 @@ El MVP corre como una sola aplicación, pero respeta los tres servicios que prop
    ```powershell
    py -m venv venv
    venv\Scripts\activate
-   pip install -r requirements.txt
+   pip install -r requirements.lock
    ```
+   `requirements.lock` fija la versión exacta y el hash de cada paquete (es lo que usa la CI). `requirements.txt` solo declara los rangos aceptados; tras cambiarlo, regenera el bloqueo con `uv pip compile requirements.txt --universal --python-version 3.12 --generate-hashes -o requirements.lock`.
 4. Crea la base de datos (o hazlo desde pgAdmin):
    ```powershell
    psql -U postgres -c "CREATE DATABASE ojodedios;"

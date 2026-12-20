@@ -176,6 +176,11 @@ class AislamientoEntreClientesTests(TestCase):
             with self.subTest(ruta):
                 self.assertEqual(self.client.get(settings.MEDIA_URL + ruta).status_code, 404)
 
+    def test_los_archivos_solo_se_leen(self):
+        url = urls_de_archivos(self.propia)["imagen del vuelo"]
+        self.assertEqual(self.client.post(url).status_code, 405)
+        self.assertEqual(self.client.head(url).status_code, 200)
+
     def test_los_archivos_nuevos_no_usan_el_nombre_original(self):
         nombre = self.ajena.vuelos.first().imagenes.first().archivo.name
         self.assertNotIn("cliente_b", nombre)
@@ -246,3 +251,13 @@ class ConfiguracionSeguraTests(TestCase):
     def test_en_desarrollo_funciona_sin_clave_secreta(self):
         r = self.cargar_settings(DEBUG="1")
         self.assertEqual(r.stdout.strip(), "True", r.stderr)
+
+    def test_la_clave_de_desarrollo_no_esta_escrita_en_el_codigo(self):
+        env = {k: v for k, v in os.environ.items() if k != "SECRET_KEY"}
+        env.update(DEBUG="1", OJO_SIN_DOTENV="1")
+        r = subprocess.run([sys.executable, "-c", "import config.settings as s; print(s.SECRET_KEY)"],
+                           cwd=settings.BASE_DIR, env=env, capture_output=True, text=True)
+        clave = r.stdout.strip()
+        self.assertGreaterEqual(len(clave), 50, r.stderr)
+        codigo = (settings.BASE_DIR / "config" / "settings.py").read_text(encoding="utf-8")
+        self.assertNotIn(clave, codigo)
