@@ -6,6 +6,8 @@ unos 3,6 m por píxel, con tres cambios reales (dos claros de minería y una tro
 Nubes y temporada seca se corrigieron en la etapa 3b: máscara de nubes y regla de pérdida
 de verdor CON aclarado del suelo. Ver docs/ROBUSTEZ.md.
 """
+from unittest import expectedFailure
+
 import cv2
 import numpy as np
 from django.test import SimpleTestCase
@@ -114,6 +116,15 @@ class EscenariosDeRobustezTests(SimpleTestCase):
     def test_en_temporada_seca_los_cambios_reales_se_siguen_detectando(self):
         r = self.detectar(self.secar(self.despues))
         self.assertEqual(sorted(d.tipo_cambio for d in r.detecciones), ["perdida", "perdida", "trocha"])
+
+    @expectedFailure
+    def test_un_claro_de_suelo_oscuro_se_detecta(self):
+        # LIMITACIÓN CONOCIDA (docs/ROBUSTEZ.md): un rozo o suelo húmedo, solo ~1,2 veces más claro que
+        # el bosque, no supera ACLARADO_MIN = 1,3. El detector original sí lo veía. Bajar el umbral
+        # devuelve las falsas alarmas del halo de las nubes: primero hay que mejorar la máscara de nubes.
+        despues = self.antes.copy()
+        cv2.ellipse(despues, (int(900 * 0.62), int(900 * 0.55)), (63, 45), 20, 0, 360, (75, 95, 110), -1)
+        self.assertEqual(len(self.detectar(despues).detecciones), 1)
 
     def test_una_nube_sobre_un_cambio_no_infla_el_area(self):
         tapada = self.despues.copy()

@@ -198,6 +198,16 @@ class FlujoAlertasTests(TestCase):
         self.assertFalse(Concesion.objects.filter(codigo_contrato="17-TAM/C-ECO-DEMO-01").exists())
         self.assertFalse(Usuario.objects.filter(username="cliente", is_active=True).exists())
 
+    def test_preparar_demo_usa_un_nombre_claramente_ficticio(self):
+        # El repositorio es público: el código no debe llevar el nombre de una persona real.
+        Usuario.objects.create_user("josee", password="x", rol=Usuario.Rol.ANALISTA)
+        salida = StringIO()
+        from unittest import mock
+        with mock.patch("concesiones.management.commands.preparar_demo.default_storage.delete"):
+            call_command("preparar_demo", "--confirmar", stdout=salida)
+        self.assertEqual(Usuario.objects.get(username="josee").get_full_name(), "Usuario Ficticio De Ejemplo")
+        self.assertIn("Usuario Ficticio De Ejemplo", salida.getvalue())
+
     def test_app_instalable(self):
         manifest = self.client.get(reverse("manifest")).json()
         self.assertEqual(manifest["display"], "standalone")

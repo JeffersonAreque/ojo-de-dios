@@ -83,7 +83,7 @@ Estado de la CI en los 8 PR: todos los checks en verde en el último commit. Des
 
 ## 4. Lo que necesito que revises o decidas tú
 
-1. **B6, el nombre real en `preparar_demo.py`.** La línea 129 usa «José Huamán García» como cliente de ejemplo, y el repositorio es **público**. Si es una persona real que no dio su permiso, conviene reemplazarlo. Ojo: sacarlo del historial requeriría reescribirlo, cosa que no hice.
+1. **B6, el nombre real en `preparar_demo.py`.** ✅ Resuelto después de este reporte, en el PR de cierre: ahora usa «Usuario Ficticio De Ejemplo». El nombre anterior sigue en el historial de git (commit `07fa201` y la primera versión de este reporte); sacarlo de ahí requeriría reescribir el historial, que no hice.
 2. **El repositorio es público.** Todo lo de este trabajo (código, auditoría, imágenes) es visible. La auditoría describe vulnerabilidades que ya están cerradas, pero tú decides si quieres que siga a la vista.
 3. **Token de `gh` sin el permiso `workflow`.** Pude cambiar `.github/workflows/ci.yml` porque el push va por Git Credential Manager. Si alguna vez falla un push que toca la CI, la causa es esa.
 4. **La puerta de calidad de SonarCloud** ya bloqueó un PR dos veces, y con razón: el `COPY . .` del Dockerfile y las rutas de la herramienta de Sentinel-2. Conviene que sepas que existe y quién la administra (N4).
@@ -96,7 +96,7 @@ Estado de la CI en los 8 PR: todos los checks en verde en el último commit. Des
 
 Solo procesos e imágenes que creé yo:
 
-- Contenedor Docker `odd-pg`, con PostgreSQL en el puerto 55432 y los datos de las pruebas. **Lo detuve al terminar, pero no lo borré.** Para borrarlo: `docker rm odd-pg`.
+- Contenedor Docker `odd-pg`, con PostgreSQL en el puerto 55432 y los datos de las pruebas. Se creó con `--rm`, así que **al detenerlo se borró** (corrección: la primera versión de este reporte decía que quedaba guardado).
 - Imagen Docker `ojo-de-dios`, construida en la etapa 2a. Para borrarla: `docker rmi ojo-de-dios`.
 - Carpeta `staticfiles/` (ignorada por git), que generó `collectstatic`.
 - Los servidores de desarrollo que levanté para Playwright están detenidos. No toqué tus contenedores `supabase_*`.

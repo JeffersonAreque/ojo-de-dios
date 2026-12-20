@@ -16,6 +16,7 @@ Curso: Formulación y Evaluación de Proyectos de TI (UNAMAD, 2026).
 - [Decisiones registradas (ADR)](docs/adr/)
 - [Robustez del detector](docs/ROBUSTEZ.md), con pruebas sintéticas y con Sentinel-2 real
 - [Auditoría y estado de cada hallazgo](docs/AUDITORIA.md)
+- [De dónde salen las imágenes y sus licencias](docs/IMAGENES-Y-LICENCIAS.md)
 
 ## Qué hace (flujo del caso de uso CU-01)
 
@@ -118,7 +119,36 @@ $env:DB_PASSWORD = "elige-una-clave"
 docker compose up --build
 ```
 
-Levanta PostgreSQL, aplica las migraciones y arranca la app con **gunicorn** en http://localhost:8000. Para cargar los datos de demostración, en otra terminal (con las mismas variables): `docker compose run --rm -e DEBUG=1 web python manage.py cargar_demo --analizar`.
+Levanta PostgreSQL, aplica las migraciones y arranca la app con **gunicorn** en http://localhost:8000.
+
+### Probarlo con los 3 roles
+
+En PowerShell, desde la carpeta del proyecto y con Docker Desktop abierto:
+
+```powershell
+# 1. Variables (solo para esta terminal)
+$env:SECRET_KEY = py -c "import secrets; print(secrets.token_urlsafe(50))"
+$env:DB_PASSWORD = "elige-una-clave"
+
+# 2. Levantar todo en segundo plano y esperar a que la app esté sana
+docker compose up --build -d
+docker compose ps          # "web" debe decir (healthy); tarda menos de un minuto
+
+# 3. Cargar los datos de demostración y el análisis de ejemplo
+docker compose run --rm -e DEBUG=1 web python manage.py cargar_demo --analizar
+#    Anota la contraseña del "admin" que imprime: no se vuelve a mostrar.
+```
+
+Abre http://localhost:8000 y entra con cada usuario. Contraseña: `demo1234`. Sal con el botón «Salir» antes de cambiar de usuario.
+
+| Usuario | Rol | Qué probar |
+|---|---|---|
+| `tecnico` | Técnico / operador de dron | *Vuelos* → registrar un vuelo y subir su imagen |
+| `analista` | Analista forestal | *Alertas* → abrir una alerta pendiente, comparar «Ver antes / Ver después» y **confirmarla**; *Análisis* → nuevo análisis |
+| `cliente` | Concesionario | Antes de que el analista confirme, ve «Todavía está en revisión» y ninguna alerta. Después ve la alerta confirmada, el historial, el Excel y el informe PDF. Si escribe la URL de una alerta pendiente, recibe un 404 |
+| `admin` | Administrador | http://localhost:8000/admin/ con la contraseña generada en el paso 3 |
+
+Para apagarlo: `docker compose down`. Los datos se conservan. Para borrarlos también: `docker compose down -v`, que elimina **la base y las imágenes** de este proyecto.
 
 La imagen (`Dockerfile`) instala exactamente `requirements.lock`, corre sin usuario root y sirve los estáticos con **WhiteNoise**: cada archivo lleva el hash de su contenido en el nombre (`mapa.3f2a….js`) y se cachea por un año; al cambiar el archivo cambia la URL, así que nadie se queda con una versión vieja. `docker-compose.yml` es para probar en una computadora: por eso trae `HTTPS=0`. Sin esa variable, fuera de desarrollo el sistema exige HTTPS (cookies seguras, redirección y HSTS); detrás de un proxy que termina el HTTPS hay que agregar `PROXY_HTTPS=1`. Un servidor real necesita además copias de seguridad de la base y de `media/`.
 
