@@ -362,3 +362,58 @@ class LimiteDeIntentosTests(TestCase):
         for _ in range(10):
             self.intentar("mala", usuario="no-existe")
         self.assertContains(self.intentar("mala", usuario="no-existe"), "Demasiados intentos")
+
+
+class EstaticosYCacheTests(TestCase):
+    """N1 y N3: los usuarios siempre reciben la versión vigente del diseño y de sus datos.
+
+    Estas pruebas corren con la configuración de producción (DEBUG apagado), que exige haber
+    ejecutado collectstatic antes: así lo hace la CI.
+    """
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.analista = Usuario.objects.create_user("ana", password="clave-correcta-1", rol=Usuario.Rol.ANALISTA)
+
+    def test_los_estaticos_llevan_el_hash_de_su_contenido(self):
+        from django.templatetags.static import static
+        self.assertRegex(static("js/mapa.js"), r"/static/js/mapa\.[0-9a-f]{12}\.js$")
+
+    def test_las_plantillas_no_versionan_a_mano(self):
+        for carpeta, _, archivos in os.walk(settings.BASE_DIR / "templates"):
+            for nombre in archivos:
+                with open(os.path.join(carpeta, nombre), encoding="utf-8") as f:
+                    self.assertNotIn("?v=", f.read(), f"{nombre}: el hash del nombre reemplaza a ?v=")
+
+    def test_la_app_sirve_sus_estaticos_con_cache_larga(self):
+        from django.templatetags.static import static
+        r = self.client.get(static("js/mapa.js"))
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("immutable", r.headers.get("Cache-Control", ""))
+
+    def test_la_version_del_service_worker_cambia_con_los_archivos(self):
+        from unittest import mock
+
+        from cuentas import pwa
+        uno = self.client.get("/sw.js").content.decode()
+        with mock.patch.object(pwa, "static", lambda ruta: f"/static/{ruta}?otro-contenido"):
+            otro = self.client.get("/sw.js").content.decode()
+        version = lambda codigo: codigo.split('const VERSION = "')[1].split('"')[0]
+        self.assertNotEqual(version(uno), version(otro))
+
+    def test_las_paginas_con_sesion_no_quedan_en_cache(self):
+        self.client.force_login(self.analista)
+        cache = self.client.get(reverse("inicio")).headers.get("Cache-Control", "")
+        self.assertIn("private", cache)
+        self.assertIn("no-store", cache)
+
+    def test_se_respeta_la_cache_propia_de_cada_respuesta(self):
+        # El service worker define su propia política: el middleware no la pisa.
+        self.client.force_login(self.analista)
+        self.assertEqual(self.client.get("/sw.js").headers["Cache-Control"], "no-cache")
+
+    @override_settings(DEBUG=True)
+    def test_en_desarrollo_el_service_worker_no_guarda_el_diseno(self):
+        # Sin hash en los nombres, guardar /static/ dejaría al desarrollador con JS viejo.
+        codigo = self.client.get("/sw.js").content.decode()
+        self.assertIn("const GUARDAR_DISENO = false;", codigo)
