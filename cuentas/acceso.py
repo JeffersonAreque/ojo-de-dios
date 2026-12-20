@@ -24,8 +24,10 @@ from django.conf import settings
 from django.contrib.admin.forms import AdminAuthenticationForm
 from django.contrib.auth.forms import AuthenticationForm, UsernameField
 from django.contrib.auth.signals import user_logged_in, user_login_failed
+from django.contrib.auth.views import LoginView
 from django.core.exceptions import ValidationError
 from django.dispatch import receiver
+from django.shortcuts import redirect
 from django.utils import timezone
 
 from .models import IntentoAcceso
@@ -82,6 +84,20 @@ class LimiteDeIntentos:
                 f"Demasiados intentos fallidos. Espera {settings.LOGIN_VENTANA_MINUTOS} minutos "
                 "e inténtalo de nuevo.", code="bloqueado")
         return super().clean()
+
+
+class VistaIngreso(LoginView):
+    """Login que, con la sesión ya iniciada, lleva al inicio en vez de mostrar una página vacía.
+
+    Ignora "next" a propósito: si redirigiera ahí, otro sitio sabría si su visitante tiene
+    sesión aquí con <img src=".../login/?next=/static/icono.png"> (lo advierte la
+    documentación de Django sobre redirect_authenticated_user).
+    """
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated:
+            return redirect(settings.LOGIN_REDIRECT_URL)
+        return super().dispatch(request, *args, **kwargs)
 
 
 class FormularioIngreso(LimiteDeIntentos, AuthenticationForm):

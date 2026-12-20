@@ -346,3 +346,10 @@ class RetoquesDeInterfazTests(TestCase):
     def test_con_sesion_iniciada_el_login_lleva_al_inicio(self):
         self.entrar("analista")
         self.assertRedirects(self.client.get(reverse("login")), reverse("inicio"))
+
+    def test_con_sesion_iniciada_el_login_ignora_next(self):
+        # Si redirigiera a "next", otro sitio sabría si su visitante tiene sesión aquí con
+        # <img src=".../login/?next=/static/icono.png"> (advertencia de la documentación de Django).
+        self.entrar("analista")
+        r = self.client.get(reverse("login"), {"next": "/static/img/icono-192.png"})
+        self.assertRedirects(r, reverse("inicio"))
