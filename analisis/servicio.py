@@ -37,6 +37,22 @@ def zona_vigilada(concesion):
     return Limites(caja["norte"] + dlat, caja["sur"] - dlat, caja["este"] + dlon, caja["oeste"] - dlon)
 
 
+MESES_SECOS = range(5, 11)  # Madre de Dios: seca de mayo a octubre, lluvias de noviembre a abril
+
+
+def temporada(fecha):
+    return "seca" if fecha.month in MESES_SECOS else "de lluvias"
+
+
+def aviso_de_temporada(fecha_antes, fecha_despues):
+    """Texto de advertencia si las fechas caen en temporadas distintas, o None."""
+    antes, despues = temporada(fecha_antes), temporada(fecha_despues)
+    if antes == despues:
+        return None
+    return (f"Las fechas están en temporadas distintas (antes: temporada {antes}; después: temporada {despues}). "
+            "El color del bosque cambia entre temporadas: revisa cada zona con más cuidado.")
+
+
 def ejecutar_analisis(concesion, imagen_antes, imagen_despues, usuario):
     """Compara dos imagenes de la concesion y registra las alertas pendientes."""
     analisis = Analisis(
@@ -62,8 +78,14 @@ def ejecutar_analisis(concesion, imagen_antes, imagen_despues, usuario):
         analisis.cobertura_antes_pct = resultado.cobertura_antes_pct
         analisis.cobertura_despues_pct = resultado.cobertura_despues_pct
         analisis.area_perdida_m2 = resultado.area_perdida_m2
-        analisis.mensaje = (f"{len(resultado.detecciones)} zona(s) con pérdida de cobertura. "
-                            f"Umbral ExG antes/después: {resultado.umbral[0]} / {resultado.umbral[1]}")
+        partes = [f"{len(resultado.detecciones)} zona(s) con pérdida de cobertura. "
+                  f"Umbral ExG antes/después: {resultado.umbral[0]} / {resultado.umbral[1]}."]
+        if resultado.nubes_pct:
+            partes.append(f"Las nubes tapan el {resultado.nubes_pct:.1f} % de la zona: ahí no se buscaron cambios.")
+        aviso = aviso_de_temporada(imagen_antes.vuelo.fecha_vuelo, imagen_despues.vuelo.fecha_vuelo)
+        if aviso:
+            partes.append(aviso)
+        analisis.mensaje = " ".join(partes)
         ok, png = cv2.imencode(".png", resultado.imagen_resultado)
         analisis.save()
         if ok:
