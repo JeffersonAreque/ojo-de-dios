@@ -8,7 +8,7 @@ Que hace:
      con sus vuelos, imagenes, analisis y alertas.
   2. Borra analisis repetidos (mismas dos fechas) que no tienen ninguna alerta revisada.
   3. Borra los usuarios de prueba (Ana, Tomas, Carla); si alguno tiene registros, solo lo desactiva.
-  4. Pone el nombre real de José al usuario "josee".
+  4. Pone un nombre claramente ficticio al usuario "josee" (el repositorio es publico).
   5. Deja dos clientes de ejemplo en el panel del negocio, marcados como demostracion.
 Todo ocurre en una sola transaccion: si algo falla, no se cambia nada.
 """
@@ -48,7 +48,7 @@ class Command(BaseCommand):
             self._concesion_de_prueba()
             self._analisis_repetidos()
             self._usuarios_de_prueba()
-            self._renombrar_jose()
+            self._nombre_ficticio()
             self._clientes_de_ejemplo()
             if not confirmar:
                 transaction.set_rollback(True)
@@ -121,14 +121,14 @@ class Command(BaseCommand):
                 u.save(update_fields=["is_active"])
                 self._decir(f"El usuario «{nombre_usuario}» tiene registros: se desactivó en lugar de borrarlo.")
 
-    def _renombrar_jose(self):
+    def _nombre_ficticio(self):
         u = Usuario.objects.filter(username="josee").first()
         if not u:
             self._decir("No existe el usuario «josee».")
             return
-        u.first_name, u.last_name = "José", "Huamán García"
+        u.first_name, u.last_name = "Usuario Ficticio", "De Ejemplo"
         u.save(update_fields=["first_name", "last_name"])
-        self._decir("El usuario «josee» ahora se muestra como José Huamán García (su contraseña no cambia).")
+        self._decir(f"El usuario «josee» ahora se muestra como {u.get_full_name()} (su contraseña no cambia).")
 
     def _clientes_de_ejemplo(self):
         for datos in CLIENTES_EJEMPLO:
