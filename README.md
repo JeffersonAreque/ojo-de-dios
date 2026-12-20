@@ -73,7 +73,7 @@ El MVP corre como una sola aplicación, pero respeta los tres servicios que prop
    ```powershell
    psql -U postgres -c "CREATE DATABASE ojodedios;"
    ```
-5. Copia `.env.example` como `.env` y escribe tu contraseña en `DB_PASSWORD`.
+5. Copia `.env.example` como `.env` y escribe tu contraseña en `DB_PASSWORD`. El ejemplo trae `DEBUG=1`, que es lo correcto **solo en tu computadora**: sin `DEBUG=1` el sistema se comporta como en producción y exige una `SECRET_KEY` propia.
 6. Crea las tablas y carga los datos de demostración:
    ```powershell
    python manage.py migrate
@@ -87,9 +87,13 @@ El MVP corre como una sola aplicación, pero respeta los tres servicios que prop
 | `tecnico` | Operador de dron | `demo1234` |
 | `analista` | Analista forestal | `demo1234` |
 | `cliente` | Concesionario | `demo1234` |
-| `admin` | Administrador (incluye `/admin`) | `demo1234` |
+| `admin` | Administrador (incluye `/admin`) | Se genera al azar y `cargar_demo` la muestra una sola vez |
 
-`cargar_demo` crea una concesión con dos vuelos (agosto y octubre). Con `python manage.py cargar_demo --analizar` además ejecuta el análisis.
+`cargar_demo` crea una concesión con dos vuelos (agosto y octubre). Con `python manage.py cargar_demo --analizar` además ejecuta el análisis. Solo funciona con `DEBUG=1`: en un servidor real se niega a crear usuarios con clave conocida.
+
+**Abrirlo desde el celular (opcional).** Para instalar la app hace falta HTTPS. Se puede usar un túnel temporal de Cloudflare (`cloudflared tunnel --url http://localhost:8000`) agregando `TUNEL_CLOUDFLARE=1` al `.env`. Ten en cuenta que esto publica en internet tu servidor de desarrollo mientras el túnel esté abierto.
+
+**Imágenes de los clientes.** Los archivos de `media/` (imágenes de vuelos, resultados y recortes del comparador) no son públicos: cada descarga pasa por `cuentas/archivos.py`, que aplica la misma regla de visibilidad que las pantallas.
 
 ## Pruebas
 
@@ -97,7 +101,13 @@ El MVP corre como una sola aplicación, pero respeta los tres servicios que prop
 python manage.py test
 ```
 
-Las pruebas cubren el detector (detecta claros y trocha, no da falsos positivos sin cambios, coordenadas válidas), la carga de GeoTIFF, el aislamiento por cliente y el flujo de revisión del analista.
+Las pruebas cubren:
+- el detector (detecta claros y trocha, no da falsos positivos sin cambios, coordenadas válidas);
+- la carga de GeoTIFF y el flujo de revisión del analista;
+- el **aislamiento entre clientes**: se crean dos concesionarias completas y se comprueba, URL por URL (páginas, reportes PDF, Excel y archivos de `media/`), que ninguna alcanza los datos de la otra;
+- la configuración segura (`DEBUG` desactivado por defecto y `SECRET_KEY` obligatoria fuera de desarrollo).
+
+Para correrlas sin `DEBUG=1`, define antes una `SECRET_KEY` cualquiera en el entorno.
 
 ## Estructura
 

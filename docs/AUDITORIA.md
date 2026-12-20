@@ -41,6 +41,22 @@ Para producción, el problema está en lo que **no se ve**:
 
 ---
 
+## Estado de los hallazgos
+
+Cada etapa del plan de mejora actualiza esta tabla. Un hallazgo se marca como cerrado solo cuando una prueba del repositorio lo protege.
+
+| Hallazgo | Estado | Dónde se cerró | Qué lo protege |
+|---|---|---|---|
+| C1 Archivos públicos | ✅ Cerrado | Etapa 1a | `cuentas/tests.py`: archivos propios 200, ajenos 404, sin sesión 302 al login |
+| C2 Valores inseguros por defecto | ✅ Cerrado | Etapa 1a | `ConfiguracionSeguraTests` y `DemoSoloEnDesarrolloTests` |
+| A1 Aislamiento sin pruebas | ✅ Cerrado | Etapa 1a | `AislamientoEntreClientesTests`, con 2 concesionarias completas. Los 3 mutantes (sin aislamiento, Excel sin filtro, archivos sin permiso) ahora mueren |
+| M1 Error 500 con parámetros malformados | ✅ Cerrado | Etapa 1a | `EntradasMalformadasTests` |
+| Resto | Pendiente | Etapas 1b a 4 | — |
+
+**Nota sobre C1:** los archivos nuevos se guardan con nombres aleatorios (UUID). Los archivos que ya existían conservan su nombre, pero también pasan por la vista con permisos, así que ya no son públicos.
+
+---
+
 ## Hallazgos ordenados por gravedad
 
 Leyenda: **[V]** verificado ejecutando · **[C]** confirmado leyendo el código · **[I]** inferido, falta medirlo.
