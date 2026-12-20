@@ -408,7 +408,10 @@ class AvisosAlConcesionarioTests(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ["carla@ejemplo.test"])
         self.assertIn(self.alerta.concesion.nombre, mail.outbox[0].subject)
-        self.assertIn(f"{self.alerta.area_ha:.2f} ha", mail.outbox[0].body)
+        cuerpo = mail.outbox[0].body
+        self.assertIn(f"{self.alerta.area_ha:.2f} ha".replace(".", ","), cuerpo)  # coma decimal, como en la app
+        self.assertIn(f"«{self.alerta.concesion.nombre}»", cuerpo)
+        self.assertNotIn("concesión Concesión", cuerpo)
 
     def test_descartar_no_avisa_a_nadie(self):
         self.decidir("descartar")
