@@ -18,7 +18,7 @@
     <div class="marca">{% include "_logo.html" %}<span><span class="marca-nombre">Ojo de Dios</span><small>Vigilancia forestal satelital</small></span></div>
     <h1>Sepa qué cambia en su bosque</h1>
     <p class="intro">Comparamos imágenes de cada vuelo y le avisamos dónde se perdió cobertura, con la evidencia lista para ARFFS y SERFOR.</p>
-    {% if form.errors %}<div class="alert alert-danger py-2">Usuario o contraseña incorrectos.</div>{% endif %}
+    {% for error in form.non_field_errors %}<div class="alert alert-danger py-2" role="alert">{{ error }}</div>{% endfor %}
     <form method="post">{% csrf_token %}
       <label class="form-label" for="usuario">Usuario</label>
       <input id="usuario" name="username" class="form-control mb-3" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" autofocus required>

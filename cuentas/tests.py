@@ -261,3 +261,71 @@ class ConfiguracionSeguraTests(TestCase):
         self.assertGreaterEqual(len(clave), 50, r.stderr)
         codigo = (settings.BASE_DIR / "config" / "settings.py").read_text(encoding="utf-8")
         self.assertNotIn(clave, codigo)
+
+
+# Hasher rapido: aqui se prueba el contador de intentos, no el algoritmo de la contraseña.
+@override_settings(LOGIN_MAX_INTENTOS=10, LOGIN_MAX_INTENTOS_POR_IP=30, LOGIN_VENTANA_MINUTOS=15,
+                   PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
+class LimiteDeIntentosTests(TestCase):
+    """M6: un atacante no puede probar contraseñas sin límite, ni en /login/ ni en /admin/login/."""
+
+    def setUp(self):
+        Usuario.objects.create_user("ana", password="clave-correcta-1")
+
+    def intentar(self, clave, usuario="ana", url=None):
+        return self.client.post(url or reverse("login"), {"username": usuario, "password": clave})
+
+    def sesion_iniciada(self):
+        return "_auth_user_id" in self.client.session
+
+    def test_menos_intentos_que_el_limite_no_bloquean(self):
+        for _ in range(9):
+            self.intentar("mala")
+        self.assertEqual(self.intentar("clave-correcta-1").status_code, 302)
+        self.assertTrue(self.sesion_iniciada())
+
+    def test_al_llegar_al_limite_se_bloquea_aunque_la_clave_sea_correcta(self):
+        for _ in range(10):
+            self.intentar("mala")
+        r = self.intentar("clave-correcta-1")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Demasiados intentos")
+        self.assertFalse(self.sesion_iniciada())
+
+    def test_el_bloqueo_vence_al_pasar_la_ventana(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from .models import IntentoAcceso
+        for _ in range(10):
+            self.intentar("mala")
+        IntentoAcceso.objects.update(creado=timezone.now() - timedelta(minutes=16))
+        self.assertEqual(self.intentar("clave-correcta-1").status_code, 302)
+
+    def test_un_ingreso_correcto_reinicia_el_contador_del_usuario(self):
+        for _ in range(9):
+            self.intentar("mala")
+        self.assertEqual(self.intentar("clave-correcta-1").status_code, 302)
+        self.client.logout()
+        for _ in range(9):
+            self.intentar("mala")
+        self.assertEqual(self.intentar("clave-correcta-1").status_code, 302)
+
+    def test_el_admin_tiene_el_mismo_limite(self):
+        Usuario.objects.create_superuser("jefa", "", "clave-de-jefa-1")
+        url = reverse("admin:login")
+        for _ in range(10):
+            self.intentar("mala", usuario="jefa", url=url)
+        self.intentar("clave-de-jefa-1", usuario="jefa", url=url)
+        self.assertFalse(self.sesion_iniciada())
+
+    def test_probar_una_clave_en_muchas_cuentas_bloquea_la_ip(self):
+        for n in range(30):
+            self.intentar("clave-comun", usuario=f"usuario{n}")
+        self.assertContains(self.intentar("clave-correcta-1"), "Demasiados intentos")
+
+    def test_el_mensaje_no_revela_si_el_usuario_existe(self):
+        for _ in range(10):
+            self.intentar("mala", usuario="no-existe")
+        self.assertContains(self.intentar("mala", usuario="no-existe"), "Demasiados intentos")

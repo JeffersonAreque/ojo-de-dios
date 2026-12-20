@@ -3,7 +3,7 @@ from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import Group
 
 from .admin_util import AdminLegible, insignia
-from .models import Usuario
+from .models import IntentoAcceso, Usuario
 
 # Los permisos se manejan con el campo "rol", no con grupos de Django.
 admin.site.unregister(Group)
@@ -26,3 +26,19 @@ class UsuarioAdmin(AdminLegible, UserAdmin):
     @admin.display(description="Nombre", ordering="first_name")
     def nombre(self, obj):
         return obj.get_full_name() or "—"
+
+
+@admin.register(IntentoAcceso)
+class IntentoAccesoAdmin(admin.ModelAdmin):
+    """Solo lectura: es un registro de auditoría, nadie lo edita a mano."""
+
+    list_display = ("creado", "usuario", "ip", "exito")
+    list_filter = ("exito",)
+    search_fields = ("usuario", "ip")
+    date_hierarchy = "creado"
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

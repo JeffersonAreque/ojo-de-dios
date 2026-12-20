@@ -111,6 +111,14 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# Límite de intentos de inicio de sesión (cuentas/acceso.py)
+LOGIN_MAX_INTENTOS = 10          # fallos seguidos de un mismo usuario
+LOGIN_MAX_INTENTOS_POR_IP = 30   # fallos desde una misma IP, con cualquier usuario
+LOGIN_VENTANA_MINUTOS = 15
+# Detrás de un proxy inverso, la cabecera con la IP real del cliente (p. ej. "HTTP_X_FORWARDED_FOR").
+# Solo debe activarse si el proxy la sobrescribe siempre; si no, un atacante podría falsificarla.
+LOGIN_IP_CABECERA = os.getenv("LOGIN_IP_CABECERA") or None
+
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "inicio"
 LOGOUT_REDIRECT_URL = "login"
