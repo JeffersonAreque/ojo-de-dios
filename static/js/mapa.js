@@ -175,28 +175,35 @@ function mostrarImagen(mapa, indice, boton) {
 }
 
 
-// Letrero "Estás en…": distrito, provincia y coordenadas del centro del mapa, en vivo.
-// Usa Nominatim (OpenStreetMap); se consulta como máximo una vez por segundo, al dejar de mover el mapa.
+// Letrero "Estás en…": coordenadas del centro del mapa (calculadas aquí, sin red) y, solo si el
+// usuario lo pide con el botón, el distrito y la provincia. El nombre del lugar se consulta a
+// Nominatim (OpenStreetMap), un servicio externo: por privacidad, las coordenadas de una concesión
+// nunca se envían sin que el usuario lo decida.
 function agregarUbicacion(mapa) {
   const control = L.control({ position: "bottomleft" });
   control.onAdd = () => {
     const div = L.DomUtil.create("div", "ubicacion");
-    div.innerHTML = '<span class="lugar">Ubicando…</span><span class="coords"></span>';
+    div.innerHTML = '<span class="lugar"><button type="button" class="btn btn-link btn-sm p-0">¿Qué lugar es?</button></span>' +
+                    '<span class="coords"></span>';
+    L.DomEvent.disableClickPropagation(div);
     return div;
   };
   control.addTo(mapa);
   const lugar = control.getContainer().querySelector(".lugar");
   const coords = control.getContainer().querySelector(".coords");
-  let espera = null, consulta = 0;
+  const boton = lugar.querySelector("button");
 
-  async function actualizar() {
+  function mostrarCoordenadas() {
     const c = mapa.getCenter();
     coords.textContent = `${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}`;
-    const n = ++consulta;
+  }
+
+  async function nombrarLugar() {
+    const c = mapa.getCenter();
+    lugar.textContent = "Ubicando…";
     try {
       const url = `https://nominatim.openstreetmap.org/reverse?format=json&zoom=10&accept-language=es&lat=${c.lat}&lon=${c.lng}`;
       const d = (await (await fetch(url)).json()).address || {};
-      if (n !== consulta) return; // llegó una respuesta vieja
       const distrito = d.city || d.town || d.village || d.municipality || d.suburb || "";
       const partes = [distrito && `Distrito de ${distrito.replace(/^Distrito de /, "")}`,
                       d.county && `provincia de ${d.county.replace(/^Provincia de /, "")}`, d.state].filter(Boolean);
@@ -205,6 +212,12 @@ function agregarUbicacion(mapa) {
       lugar.textContent = "Estás en: (sin conexión para ubicar)";
     }
   }
-  mapa.on("moveend", () => { clearTimeout(espera); espera = setTimeout(actualizar, 1000); });
-  mapa.whenReady(() => setTimeout(actualizar, 300));
+
+  boton.addEventListener("click", nombrarLugar);
+  // Al mover el mapa, el nombre anterior deja de ser cierto: se vuelve a ofrecer el botón.
+  mapa.on("moveend", () => {
+    mostrarCoordenadas();
+    if (!lugar.contains(boton)) lugar.replaceChildren(boton);
+  });
+  mapa.whenReady(mostrarCoordenadas);
 }
