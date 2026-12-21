@@ -15,6 +15,7 @@ Curso: Formulación y Evaluación de Proyectos de TI (UNAMAD, 2026).
 - [Arquitectura](docs/ARQUITECTURA.md)
 - [Decisiones registradas (ADR)](docs/adr/)
 - [Robustez del detector](docs/ROBUSTEZ.md), con pruebas sintéticas y con Sentinel-2 real
+- [Guía de la exposición](docs/GUIA-EXPOSICION.md): preparación, guion de la demo, mejoras con cifras y 20 preguntas difíciles ([video de 53 s](docs/img/demo/demo-flujo.mp4))
 - [Calidad según ISO/IEC 25010](docs/CALIDAD-ISO25010.md): evidencia por característica y vulnerabilidades cerradas con su categoría OWASP
 - [Métricas del detector](docs/METRICAS-DETECTOR.md): precisión, recall, F1 e IoU del original y del actual, y qué tendría que superar un modelo de ML
 - [Auditoría y estado de cada hallazgo](docs/AUDITORIA.md)

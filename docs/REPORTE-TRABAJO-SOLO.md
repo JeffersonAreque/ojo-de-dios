@@ -100,3 +100,25 @@ Solo procesos e imágenes que creé yo:
 - Imagen Docker `ojo-de-dios`, construida en la etapa 2a. Para borrarla: `docker rmi ojo-de-dios`.
 - Carpeta `staticfiles/` (ignorada por git), que generó `collectstatic`.
 - Los servidores de desarrollo que levanté para Playwright están detenidos. No toqué tus contenedores `supabase_*`.
+
+## 6. Preparación de la exposición (20/12/2026)
+
+| Punto | PR | Resultado |
+|---|---|---|
+| Cierre de la etapa 4 y nueva imagen del login | [#10](https://github.com/JeffersonAreque/ojo-de-dios/pull/10), [#11](https://github.com/JeffersonAreque/ojo-de-dios/pull/11) | `dosel.jpg` reemplazado por un recorte propio de Sentinel-2, con su fuente en `docs/IMAGENES-Y-LICENCIAS.md` |
+| 1. N7, claros de suelo oscuro | [#12](https://github.com/JeffersonAreque/ojo-de-dios/pull/12) | Pasan de 0/3 a 2/3, con 0 falsas alarmas. La prueba de fallo esperado pasó a verde |
+| 2. Métricas | [#13](https://github.com/JeffersonAreque/ojo-de-dios/pull/13) | `docs/METRICAS-DETECTOR.md` y `herramientas/evaluar_detector.py` |
+| 3. ISO/IEC 25010 y OWASP | [#14](https://github.com/JeffersonAreque/ojo-de-dios/pull/14) | `docs/CALIDAD-ISO25010.md` |
+| 4. RF-08, avisos y correo | [#15](https://github.com/JeffersonAreque/ojo-de-dios/pull/15), [#16](https://github.com/JeffersonAreque/ojo-de-dios/pull/16) | Aviso en el sistema y correo por la consola. #16 corrige el formato del correo, un detalle que apareció al grabar |
+| Final | este PR | `docs/GUIA-EXPOSICION.md`, video de 53 s y 13 capturas en `docs/img/demo/` |
+
+**Las cifras de la demo no cambiaron en ningún PR:** 3 zonas, 18,94 ha, cobertura de 95,35 % a 93,75 %. Se comparó la demo cargada con `main` y con cada rama del detector.
+
+**Sobre la «máscara de nubes» del punto 1.** Las mediciones mostraron que la máscara no era la causa. El umbral `ACLARADO_MIN` lo exigían el dosel seco y el desenfoque, porque el halo de la nube ya tiene un verdor normal más allá de 75 px. Por eso no se tocó la máscara: se agregó la evidencia «sin verdor», con un umbral relativo a la escena.
+
+**Lo que no se hizo:**
+- **Punto 5 (desalineación de 2 px o más, M5 y A3): no se empezó.** Una espera por el límite de uso consumió unas 3 horas de la tarde. Con el plazo de las 23:00, se priorizaron la demo, el video y la guía. No quedó ninguna rama a medias.
+- **Detalle visual:** en `/alertas/avisos/`, el menú resalta a la vez «Alertas» y «Avisos». Se debe a que la bandeja vive en la app `alertas`. Es cosmético y no se tocó, por la regla de no hacer el rediseño.
+- **Revisión automática de seguridad del commit de #16:** no se completó porque la API respondió HTTP 429. El cambio es solo de formato de texto en el correo. El detalle está en `C:\Users\Usuario\.claude\security\log.txt`.
+
+**Verificación final en Docker (21:15).** Se levantó un proyecto aparte (`docker compose -p odd-expo`) y se recorrió con Playwright el flujo completo de la guía: técnico, cliente, analista y cliente. Todo funcionó, y el correo apareció en `docker compose logs web`. Después se borró con `down -v --rmi local`, lo que también eliminó la imagen `ojo-de-dios` de la etapa 2a: `docker compose up --build` la vuelve a construir.
