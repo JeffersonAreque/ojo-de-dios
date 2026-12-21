@@ -2,7 +2,7 @@
 
 Esta guía es para la persona que hace la **demo en vivo** con los **4 actores**: administrador, técnico, analista y concesionario. Todas las imágenes son **reales**.
 
-- **Video de respaldo, con el flujo completo:** [`docs/img/demo/demo-flujo.mp4`](img/demo/demo-flujo.mp4) (80 s).
+- **Video de respaldo, con el flujo completo:** [`docs/img/demo/demo-flujo.mp4`](img/demo/demo-flujo.mp4) (82 s, con el diseño de diciembre).
 - **Capturas de cada paso:** `docs/img/demo/`.
 
 ## Cómo decirlo con honestidad
