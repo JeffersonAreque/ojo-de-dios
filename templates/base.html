@@ -9,8 +9,8 @@
   <link rel="apple-touch-icon" href="{% static 'img/icono-192.png' %}">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Ojo de Dios">
-  <title>{% block titulo %}Ojo de Dios{% endblock %} · Vigilancia forestal</title>
+  <meta name="apple-mobile-web-app-title" content="Sylvara">
+  <title>{% block titulo %}Sylvara{% endblock %} · Vigilancia forestal</title>
   <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
   <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
   <link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">
@@ -21,7 +21,7 @@
 {% if user.is_authenticated %}
   {% with seccion=request.resolver_match.app_name %}
   <aside class="barra-lateral">
-    <a href="{% url 'inicio' %}" class="marca">{% include "_logo.html" %}<span><span class="marca-nombre">Ojo de Dios</span><small>Vigilancia forestal</small></span></a>
+    <a href="{% url 'inicio' %}" class="marca">{% include "_logo.html" %}<span><span class="marca-nombre">Sylvara</span><small>Vigilancia forestal</small></span></a>
     <nav class="nav flex-column mt-4">
       <a class="nav-link {% if not seccion and request.resolver_match.url_name == 'inicio' %}activo" aria-current="page{% endif %}" href="{% url 'inicio' %}"><i class="bi bi-map"></i><span class="etq" data-corto="Mapa">Mapa general</span></a>
       <a class="nav-link {% if seccion == 'alertas' and request.resolver_match.url_name != 'avisos' %}activo" aria-current="page{% endif %}" href="{% url 'alertas:historial' %}"><i class="bi bi-exclamation-triangle"></i><span class="etq" data-corto="Alertas">Alertas</span>

@@ -118,7 +118,7 @@ def _pie(c, doc, inf, ancho):
     c.line(doc.leftMargin, 13 * mm, ancho - doc.rightMargin, 13 * mm)
     c.setFont("Helvetica", 7.2)
     c.setFillColor(GRIS)
-    c.drawString(doc.leftMargin, 9 * mm, f"Ojo de Dios · Informe N.° {inf.numero} · Código de verificación {inf.codigo}")
+    c.drawString(doc.leftMargin, 9 * mm, f"Sylvara · Informe N.° {inf.numero} · Código de verificación {inf.codigo}")
     c.drawRightString(ancho - doc.rightMargin, 9 * mm, f"Página {doc.page}")
     c.restoreState()
 
@@ -255,7 +255,7 @@ def _formato_tecnico(inf):
         _logo(c, 20 * mm, alto - 17 * mm, 1.05, trazo=VERDE)
         c.setFillColor(VERDE)
         c.setFont("Helvetica-Bold", 12.5)
-        c.drawString(20 * mm + 36, alto - 15.4 * mm, "Ojo de Dios")
+        c.drawString(20 * mm + 36, alto - 15.4 * mm, "Sylvara")
         c.setFont("Helvetica", 7.5)
         c.setFillColor(GRIS)
         c.drawString(20 * mm + 36, alto - 19.3 * mm, "Vigilancia forestal satelital")
@@ -274,7 +274,7 @@ def _formato_tecnico(inf):
               if inf.analisis else "Estado de vigilancia de la concesión")
     memo = Table([[Paragraph(f"<b>{k}</b>", e["txt"]), Paragraph(v, e["txt"])] for k, v in [
         ("A", f"{texto(inf.cliente.razon_social)}, titular de la {texto(inf.concesion.nombre)}"),
-        ("DE", "Ojo de Dios · Área de análisis forestal"), ("ASUNTO", asunto), ("FECHA", f"{inf.emitido:%d/%m/%Y}")]],
+        ("DE", "Sylvara · Área de análisis forestal"), ("ASUNTO", asunto), ("FECHA", f"{inf.emitido:%d/%m/%Y}")]],
         colWidths=[24 * mm, util - 24 * mm])
     memo.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 2),
                               ("BOTTOMPADDING", (0, 0), (-1, -1), 2), ("LINEBELOW", (0, -1), (-1, -1), 0.8, LINEA)]))
@@ -311,7 +311,7 @@ def _formato_resumen(inf):
         _logo(c, 16 * mm, alto - 11 * mm, 1.0)
         c.setFillColor(colors.white)
         c.setFont("Helvetica-Bold", 12)
-        c.drawString(16 * mm + 34, alto - 9.8 * mm, "Ojo de Dios")
+        c.drawString(16 * mm + 34, alto - 9.8 * mm, "Sylvara")
         c.setFont("Helvetica", 7.5)
         c.setFillColor(colors.HexColor("#B9CCBF"))
         c.drawString(16 * mm + 34, alto - 13.6 * mm, "Resumen ejecutivo de vigilancia forestal")
@@ -354,7 +354,7 @@ def generar_reporte(concesion, usuario, formato="resumen"):
     izq, der, arriba = MARGENES[formato]
     pdf = io.BytesIO()
     doc = SimpleDocTemplate(pdf, pagesize=tam, leftMargin=izq * mm, rightMargin=der * mm, topMargin=arriba * mm,
-                            bottomMargin=18 * mm, title=f"{FORMATOS[formato]} · {concesion.nombre}", author="Ojo de Dios")
+                            bottomMargin=18 * mm, title=f"{FORMATOS[formato]} · {concesion.nombre}", author="Sylvara")
     doc.build(historia, onFirstPage=primera, onLaterPages=siguientes)
     prefijo = "resumen" if formato == "resumen" else "informe_tecnico"
     # Solo caracteres seguros: el nombre va entre comillas en la cabecera Content-Disposition.
