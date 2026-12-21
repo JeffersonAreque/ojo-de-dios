@@ -23,20 +23,20 @@
   <aside class="barra-lateral">
     <a href="{% url 'inicio' %}" class="marca">{% include "_logo.html" %}<span><span class="marca-nombre">Ojo de Dios</span><small>Vigilancia forestal</small></span></a>
     <nav class="nav flex-column mt-4">
-      <a class="nav-link {% if not seccion and request.resolver_match.url_name == 'inicio' %}activo{% endif %}" href="{% url 'inicio' %}"><i class="bi bi-map"></i><span class="etq" data-corto="Mapa">Mapa general</span></a>
-      <a class="nav-link {% if seccion == 'alertas' %}activo{% endif %}" href="{% url 'alertas:historial' %}"><i class="bi bi-exclamation-triangle"></i><span class="etq" data-corto="Alertas">Alertas</span>
+      <a class="nav-link {% if not seccion and request.resolver_match.url_name == 'inicio' %}activo" aria-current="page{% endif %}" href="{% url 'inicio' %}"><i class="bi bi-map"></i><span class="etq" data-corto="Mapa">Mapa general</span></a>
+      <a class="nav-link {% if seccion == 'alertas' and request.resolver_match.url_name != 'avisos' %}activo" aria-current="page{% endif %}" href="{% url 'alertas:historial' %}"><i class="bi bi-exclamation-triangle"></i><span class="etq" data-corto="Alertas">Alertas</span>
         {% if alertas_pendientes %}<span class="contador" title="Pendientes de revisión">{{ alertas_pendientes }}</span>{% endif %}</a>
       {% if user.es_concesionario %}
-      <a class="nav-link {% if request.resolver_match.url_name == 'avisos' %}activo{% endif %}" href="{% url 'alertas:avisos' %}"><i class="bi bi-bell"></i><span class="etq" data-corto="Avisos">Avisos</span>
+      <a class="nav-link {% if request.resolver_match.url_name == 'avisos' %}activo" aria-current="page{% endif %}" href="{% url 'alertas:avisos' %}"><i class="bi bi-bell"></i><span class="etq" data-corto="Avisos">Avisos</span>
         {% if avisos_sin_leer %}<span class="contador" title="Avisos sin leer">{{ avisos_sin_leer }}</span>{% endif %}</a>
       {% endif %}
-      <a class="nav-link {% if seccion == 'concesiones' %}activo{% endif %}" href="{% url 'concesiones:lista' %}"><i class="bi bi-bounding-box"></i><span class="etq" data-corto="Concesiones">Concesiones</span></a>
+      <a class="nav-link {% if seccion == 'concesiones' %}activo" aria-current="page{% endif %}" href="{% url 'concesiones:lista' %}"><i class="bi bi-bounding-box"></i><span class="etq" data-corto="Concesiones">Concesiones</span></a>
       {% if not user.es_concesionario %}
-      <a class="nav-link {% if seccion == 'vuelos' %}activo{% endif %}" href="{% url 'vuelos:lista' %}"><i class="bi bi-airplane"></i><span class="etq" data-corto="Vuelos">Vuelos</span></a>
-      <a class="nav-link {% if seccion == 'analisis' %}activo{% endif %}" href="{% url 'analisis:lista' %}"><i class="bi bi-layers"></i><span class="etq" data-corto="Análisis">Análisis</span></a>
+      <a class="nav-link {% if seccion == 'vuelos' %}activo" aria-current="page{% endif %}" href="{% url 'vuelos:lista' %}"><i class="bi bi-airplane"></i><span class="etq" data-corto="Vuelos">Vuelos</span></a>
+      <a class="nav-link {% if seccion == 'analisis' %}activo" aria-current="page{% endif %}" href="{% url 'analisis:lista' %}"><i class="bi bi-layers"></i><span class="etq" data-corto="Análisis">Análisis</span></a>
       {% endif %}
       {% if user.is_superuser %}
-      <a class="nav-link {% if request.resolver_match.url_name == 'negocio' %}activo{% endif %}" href="{% url 'negocio' %}"><i class="bi bi-graph-up-arrow"></i><span class="etq" data-corto="Negocio">Negocio</span></a>
+      <a class="nav-link {% if request.resolver_match.url_name == 'negocio' %}activo" aria-current="page{% endif %}" href="{% url 'negocio' %}"><i class="bi bi-graph-up-arrow"></i><span class="etq" data-corto="Negocio">Negocio</span></a>
       <a class="nav-link solo-escritorio" href="{% url 'admin:index' %}"><i class="bi bi-database-gear"></i>Datos del sistema</a>
       {% endif %}
     </nav>

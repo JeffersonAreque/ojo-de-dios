@@ -9,10 +9,10 @@
 {% if analisis.estado == "error" %}
   <div class="alert alert-danger">{{ analisis.mensaje }}</div>
 {% else %}
-<div class="row g-3 mb-3">
-  <div class="col-6 col-lg-3"><div class="tarjeta kpi"><div class="valor">{{ analisis.cobertura_antes_pct|floatformat:1 }}%</div><div class="etiqueta">Cobertura vegetal antes (zona vigilada)</div></div></div>
-  <div class="col-6 col-lg-3"><div class="tarjeta kpi"><div class="valor">{{ analisis.cobertura_despues_pct|floatformat:1 }}%</div><div class="etiqueta">Cobertura vegetal después (zona vigilada)</div></div></div>
-  <div class="col-6 col-lg-3"><div class="tarjeta kpi"><div class="valor" style="color:var(--alta)">{{ analisis.area_perdida_ha|floatformat:"1g" }} ha</div><div class="etiqueta">Pérdida detectada (concesión + 500 m de perímetro)</div></div></div>
+<div class="row g-0 mb-3 lecturas">
+  <div class="col-6 col-lg-3"><div class="tarjeta kpi"><div class="valor">{{ analisis.cobertura_antes_pct|floatformat:1 }}<span class="unidad">%</span></div><div class="etiqueta">Cobertura vegetal antes (zona vigilada)</div></div></div>
+  <div class="col-6 col-lg-3"><div class="tarjeta kpi"><div class="valor">{{ analisis.cobertura_despues_pct|floatformat:1 }}<span class="unidad">%</span></div><div class="etiqueta">Cobertura vegetal después (zona vigilada)</div></div></div>
+  <div class="col-6 col-lg-3"><div class="tarjeta kpi"><div class="valor" style="color:var(--alta)">{{ analisis.area_perdida_ha|floatformat:"1g" }}<span class="unidad">ha</span></div><div class="etiqueta">Pérdida detectada (concesión + 500 m de perímetro)</div></div></div>
   <div class="col-6 col-lg-3"><div class="tarjeta kpi"><div class="valor">{{ alertas|length }}</div><div class="etiqueta">Detecciones</div></div></div>
 </div>
 <div class="row g-3">
@@ -21,20 +21,32 @@
     {% if analisis.imagen_resultado %}<a href="{{ analisis.imagen_resultado.url }}" target="_blank" class="d-inline-block mt-2 small"><i class="bi bi-image"></i> Ver la imagen de cambios que generó el detector</a>{% endif %}
   </div>
   <div class="col-lg-4">
-    <div class="tarjeta p-0 lista-desplazable">
-      <table class="table table-hover table-sm mb-0">
-        <thead><tr><th>Tipo</th><th>Gravedad</th><th class="text-end">ha</th><th>Estado</th></tr></thead>
+    <div class="tarjeta p-0 panel-detecciones">
+    {% if alertas %}
+      <div class="filtros-gravedad" role="group" aria-label="Filtrar detecciones por gravedad" data-filtros-gravedad="tabla-detecciones">
+        <button type="button" class="filtro" data-filtro="todas" aria-pressed="true">Todas <span class="cuenta">{{ alertas|length }}</span></button>
+        {% for valor, nombre, n in por_gravedad %}
+        <button type="button" class="filtro f-{{ valor }}" data-filtro="{{ valor }}" aria-pressed="false" {% if not n %}disabled{% endif %}><span class="punto p-{{ valor }}"></span>{{ nombre }} <span class="cuenta">{{ n }}</span></button>
+        {% endfor %}
+      </div>
+      <div class="lista-desplazable">
+      <table class="table table-hover mb-0 tabla-detecciones" id="tabla-detecciones">
+        <thead><tr><th>Zona detectada</th><th class="text-end">Área (ha)</th></tr></thead>
         <tbody>
         {% for a in alertas %}
-          <tr onclick="location='{% url 'alertas:detalle' a.pk %}'" style="cursor:pointer">
-            <td>{{ a.get_tipo_cambio_display }}</td>
-            <td><span class="insignia g-{{ a.gravedad }}">{{ a.get_gravedad_display }}</span></td>
-            <td class="text-end">{{ a.area_ha|floatformat:"2g" }}</td>
-            <td><span class="insignia e-{{ a.estado }}">{{ a.get_estado_display }}</span></td>
+          <tr data-gravedad="{{ a.gravedad }}" onclick="location='{% url 'alertas:detalle' a.pk %}'">
+            <td><a class="enlace-fila" href="{% url 'alertas:detalle' a.pk %}"><span class="punto p-{{ a.gravedad }}"></span>{{ a.get_tipo_cambio_display }}</a>
+              <small>Gravedad {{ a.get_gravedad_display|lower }}, {% if a.dentro_concesion %}dentro de la concesión{% else %}en el perímetro{% endif %}</small></td>
+            <td class="text-end"><span class="cifra">{{ a.area_ha|floatformat:"2g" }}</span>
+              <span class="insignia e-{{ a.estado }}" title="{{ a.get_estado_display }}">{% if a.estado == "pendiente" %}Pendiente{% else %}{{ a.get_estado_display }}{% endif %}</span></td>
           </tr>
-        {% empty %}<tr><td colspan="4" class="text-secondary p-3">No se detectaron cambios significativos.</td></tr>{% endfor %}
+        {% endfor %}
         </tbody>
       </table>
+      </div>
+    {% else %}
+      {% include "_vacio.html" with icono="check2-circle" titulo="Sin cambios significativos" texto="El detector no encontró pérdida de cobertura entre estas dos fechas. Si esperabas cambios, revisa que las dos imágenes cubran la misma zona." %}
+    {% endif %}
     </div>
     <small class="text-secondary d-block mt-2">{{ analisis.mensaje }}</small>
   </div>

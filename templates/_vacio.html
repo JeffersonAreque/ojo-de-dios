@@ -1,0 +1,9 @@
+{# Estado vacío: dice qué pasa y, si se puede, qué hacer. Uso: include con icono, titulo, texto, url y accion. #}
+<div class="vacio">
+  <i class="bi bi-{{ icono|default:'inbox' }}" aria-hidden="true"></i>
+  <div>
+    <p class="vacio-titulo">{{ titulo }}</p>
+    {% if texto %}<p class="vacio-texto">{{ texto }}</p>{% endif %}
+    {% if url %}<a class="btn btn-sm {% if secundaria %}btn-outline-secondary{% else %}btn-bosque{% endif %}" href="{{ url }}">{{ accion }}</a>{% endif %}
+  </div>
+</div>
