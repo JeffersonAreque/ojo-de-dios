@@ -7,7 +7,7 @@
   <a href="{% url 'admin:concesiones_concesionaria_add' %}" class="btn btn-bosque"><i class="bi bi-plus-lg"></i> Nuevo cliente</a>
 </div>
 
-<div class="row g-3 mb-3">
+<div class="row g-0 mb-3 lecturas">
   <div class="col-6 col-xl-3"><div class="tarjeta kpi"><div class="valor">{{ r.n_clientes }}</div><div class="etiqueta">Clientes activos</div></div></div>
   <div class="col-6 col-xl-3"><div class="tarjeta kpi"><div class="valor">{{ r.hectareas|floatformat:"0g" }} <small class="text-secondary fs-6">ha</small></div><div class="etiqueta">Bosque vigilado en {{ r.n_concesiones }} concesi{{ r.n_concesiones|pluralize:"ón,ones" }}</div></div></div>
   <div class="col-6 col-xl-3"><div class="tarjeta kpi kpi-ingreso"><div class="valor">S/ {{ r.mrr|intcomma }}</div><div class="etiqueta">Ingreso mensual · S/ {{ r.anual|intcomma }} al año</div></div></div>

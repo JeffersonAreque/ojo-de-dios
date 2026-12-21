@@ -476,3 +476,76 @@ class BackendQueFalla:
     def send_messages(self, mensajes):
         raise ConnectionRefusedError("servidor de correo caído")
 
+
+
+@override_settings(MEDIA_ROOT=MEDIA_TEMPORAL, DEMO_HABILITADA=True)
+class RedisenoDeInterfazTests(TestCase):
+    """Punto 7: menú con la sección correcta, panel de detecciones filtrable y estados vacíos útiles."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("cargar_demo", "--sintetica", "--analizar", stdout=StringIO())
+
+    def entrar(self, usuario):
+        self.client.force_login(Usuario.objects.get(username=usuario))
+
+    def enlace_del_menu(self, respuesta, url):
+        import re
+        html = respuesta.content.decode()
+        nav = html[html.index("<nav"):html.index("</nav>")]
+        return re.search(rf'<a [^>]*href="{re.escape(url)}"[^>]*>', nav).group(0)
+
+    def test_en_avisos_se_resalta_avisos_y_no_alertas(self):
+        self.entrar("cliente")
+        r = self.client.get(reverse("alertas:avisos"))
+        self.assertIn('aria-current="page"', self.enlace_del_menu(r, reverse("alertas:avisos")))
+        self.assertNotIn('aria-current="page"', self.enlace_del_menu(r, reverse("alertas:historial")))
+
+    def test_en_el_historial_se_resalta_alertas(self):
+        self.entrar("analista")
+        r = self.client.get(reverse("alertas:historial"))
+        self.assertIn('aria-current="page"', self.enlace_del_menu(r, reverse("alertas:historial")))
+
+    def test_el_panel_de_detecciones_se_filtra_por_gravedad_con_conteos(self):
+        from analisis.models import Analisis
+        analisis = Analisis.objects.get()
+        self.entrar("tecnico")
+        r = self.client.get(reverse("analisis:detalle", args=[analisis.pk]))
+        for gravedad in ("alta", "media", "baja"):
+            n = analisis.alertas.filter(gravedad=gravedad).count()
+            self.assertContains(r, f'data-filtro="{gravedad}"')
+            self.assertContains(r, f'data-gravedad="{gravedad}"', count=n)
+            self.assertContains(r, f'<span class="cuenta">{n}</span>', html=False)
+
+    def test_cada_deteccion_es_un_enlace_que_se_alcanza_con_el_teclado(self):
+        from analisis.models import Analisis
+        analisis = Analisis.objects.get()
+        self.entrar("tecnico")
+        r = self.client.get(reverse("analisis:detalle", args=[analisis.pk]))
+        for alerta in analisis.alertas.all():
+            self.assertContains(r, f'href="{reverse("alertas:detalle", args=[alerta.pk])}"')
+
+    def test_historial_vacio_por_filtros_ofrece_quitarlos(self):
+        self.entrar("analista")
+        r = self.client.get(reverse("alertas:historial"), {"estado": "confirmada"})
+        self.assertContains(r, "Ninguna alerta coincide con estos filtros")
+        self.assertContains(r, f'href="{reverse("alertas:historial")}"')
+
+    def test_historial_sin_alertas_le_dice_al_tecnico_que_hacer(self):
+        Alerta.objects.all().delete()
+        self.entrar("tecnico")
+        r = self.client.get(reverse("alertas:historial"))
+        self.assertContains(r, "Todavía no hay alertas")
+        self.assertContains(r, f'href="{reverse("analisis:nuevo")}"')
+
+    def test_lista_de_vuelos_vacia_lleva_a_registrar_el_primero(self):
+        from analisis.models import Analisis
+        from vuelos.models import Imagen, Vuelo
+        Alerta.objects.all().delete()
+        Analisis.objects.all().delete()
+        Imagen.objects.all().delete()
+        Vuelo.objects.all().delete()
+        self.entrar("tecnico")
+        r = self.client.get(reverse("vuelos:lista"))
+        self.assertContains(r, "Registra el primer vuelo")
+        self.assertContains(r, f'href="{reverse("vuelos:nuevo")}"')

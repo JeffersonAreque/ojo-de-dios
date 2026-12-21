@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 
+from alertas.models import Alerta
 from alertas.selectores import alertas_visibles
 from cuentas.models import Usuario
 from cuentas.permisos import concesiones_visibles, rol_requerido
@@ -48,4 +49,6 @@ def detalle(request, pk):
         "analisis": analisis,
         "comp": preparar_comparacion(analisis, alertas),
         "alertas": alertas,
+        "por_gravedad": [(valor, nombre, alertas.filter(gravedad=valor).count())
+                         for valor, nombre in reversed(Alerta.Gravedad.choices)],  # de más a menos grave
     })

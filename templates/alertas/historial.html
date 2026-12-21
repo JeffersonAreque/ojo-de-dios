@@ -16,6 +16,7 @@
   <div class="col-md-3"><select name="gravedad" class="form-select" onchange="this.form.submit()"><option value="">Toda gravedad</option>
     {% for v, t in gravedades %}<option value="{{ v }}" {% if filtros.gravedad == v %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
 </form>
+{% if alertas %}
 <div class="tarjeta p-0 solo-escritorio">
       <table class="table table-hover mb-0">
         <thead><tr><th class="col-opc">#</th><th>Detectada</th><th class="col-opc">Concesión</th><th>Tipo</th><th class="col-opc">Ubicación</th><th>Gravedad</th><th class="text-end">Hectáreas</th><th>Estado</th></tr></thead>
@@ -29,7 +30,7 @@
             <td class="text-end">{{ a.area_ha|floatformat:"2g" }}</td>
             <td><span class="insignia e-{{ a.estado }}">{{ a.get_estado_display }}</span></td>
           </tr>
-        {% empty %}<tr><td colspan="8" class="text-secondary p-3">No hay alertas con esos filtros.</td></tr>{% endfor %}
+        {% endfor %}
         </tbody>
       </table>
 </div>
@@ -40,7 +41,20 @@
       <span><b>{{ a.get_tipo_cambio_display }}</b><small>{{ a.fecha_deteccion|date:"d/m/Y" }} · {% if a.dentro_concesion %}Dentro{% else %}Perímetro{% endif %} · {{ a.get_estado_display }}</small></span>
       <span class="ha">{{ a.area_ha|floatformat:"2g" }} ha</span>
     </a>
-  {% empty %}<p class="text-secondary mb-0">No hay alertas con esos filtros.</p>{% endfor %}
+  {% endfor %}
 </div>
-<p class="text-secondary small mt-2 mb-0">{{ alertas|length }} alerta{{ alertas|length|pluralize }}. Para verlas en el mapa usa el <a href="{% url 'inicio' %}">mapa general</a>; cada alerta abre su ubicación exacta.</p>
+{% elif filtros.estado or filtros.gravedad or filtros.concesion %}
+<div class="tarjeta">{% url 'alertas:historial' as sin_filtros %}
+  {% include "_vacio.html" with icono="funnel" titulo="Ninguna alerta coincide con estos filtros" texto="Prueba con otra gravedad, otro estado u otra concesión." url=sin_filtros accion="Quitar los filtros" secundaria=True %}
+</div>
+{% elif user.es_concesionario %}
+<div class="tarjeta">
+  {% include "_vacio.html" with icono="shield-check" titulo="Todavía no hay alertas confirmadas" texto="Cuando un analista confirme una pérdida de bosque en tus concesiones, aparecerá aquí y recibirás un aviso." %}
+</div>
+{% else %}
+<div class="tarjeta">{% url 'analisis:nuevo' as nuevo_analisis %}
+  {% include "_vacio.html" with icono="layers" titulo="Todavía no hay alertas" texto="Las alertas salen de comparar dos vuelos de la misma concesión. Ejecuta un análisis para generarlas." url=nuevo_analisis accion="Ejecutar un análisis" %}
+</div>
+{% endif %}
+{% if alertas %}<p class="text-secondary small mt-2 mb-0">{{ alertas|length }} alerta{{ alertas|length|pluralize }}. Para verlas en el mapa usa el <a href="{% url 'inicio' %}">mapa general</a>; cada alerta abre su ubicación exacta.</p>{% endif %}
 {% endblock %}
