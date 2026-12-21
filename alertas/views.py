@@ -108,6 +108,8 @@ def _excel(alertas):
     libro = Workbook()
     hoja = libro.active
     hoja.title = "Alertas"
+    libro.properties.creator = "Sylvara"
+    libro.properties.title = "Historial de alertas"
     columnas = [
         ("N° alerta", 10), ("Concesión", 26), ("Fecha de detección", 18), ("Tipo de cambio", 28),
         ("Gravedad", 11), ("Estado", 14), ("Área (ha)", 11), ("Latitud", 12), ("Longitud", 12),

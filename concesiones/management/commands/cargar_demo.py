@@ -37,6 +37,7 @@ FUENTE_REAL = "Sentinel-2 L2A (Copernicus), color verdadero, 10 m"
 # Zona de estudio real: borde norte del frente minero de La Pampa (Madre de Dios). La concesion y su
 # titular son ficticios; las imagenes, reales.
 CODIGO_REAL = "ZONA-ESTUDIO-S2-01"
+NOMBRE_REAL = "Zona de estudio (imágenes reales Sentinel-2)"
 LIMITE_REAL = [
     [-69.8990, -12.9900], [-69.8800, -12.9880], [-69.8745, -13.0020],
     [-69.8830, -13.0140], [-69.9000, -13.0110],
@@ -69,6 +70,37 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def _cargar(self, opciones):
+        empresa, clave_admin = self.asegurar_usuarios(rotar_admin=True)
+        concesion = None
+        if opciones["sintetica"]:
+            concesion = self._escena_sintetica(empresa)
+        elif opciones["completa"] or opciones["analizar"]:
+            concesion = self.crear_zona_real(empresa, VUELOS_REALES)
+
+        if opciones["analizar"] and concesion:
+            # Primer par de fechas (2022 -> 2023 en la zona real). De 2023 a 2024 la cobertura NETA sube,
+            # porque se revegetan pozas mineras antiguas, aunque haya pérdida nueva: es más claro el primer par.
+            imagenes = list(Imagen.objects.filter(vuelo__concesion=concesion).order_by("vuelo__fecha_vuelo"))
+            analisis = ejecutar_analisis(concesion, imagenes[0], imagenes[1], Usuario.objects.get(username="analista"))
+            self.stdout.write(f"Análisis {analisis.pk}: {analisis.mensaje}")
+        if not concesion:
+            self.stdout.write("Para la demo en vivo: el administrador registra la concesión y el técnico sube "
+                              "los vuelos desde concesiones/demo_sentinel2/, en la carpeta del proyecto.")
+
+        self.stdout.write(self.style.SUCCESS(
+            f"Listo. Usuarios de demostración: analista, tecnico, cliente (contraseña: {CLAVE_DEMO})"
+        ))
+        if clave_admin:
+            self.stdout.write(f"Administrador: admin (contraseña generada: {clave_admin}). Anótala; no se vuelve a mostrar.")
+        else:
+            self.stdout.write("Administrador: admin (ya existía; su contraseña no cambió).")
+
+    def asegurar_usuarios(self, rotar_admin):
+        """Crea la empresa y los usuarios que falten; devuelve la empresa y la clave del admin si se generó una.
+
+        A un usuario que ya existe nunca se le cambia la clave, salvo con rotar_admin: un superusuario
+        con la clave pública de la demo recibe una nueva (y eso cierra sus sesiones).
+        """
         # Empresa claramente ficticia: el repositorio es publico y la demo se proyecta.
         empresa, _ = Concesionaria.objects.get_or_create(
             ruc="20000000001",
@@ -90,8 +122,8 @@ class Command(BaseCommand):
             if not u.email and datos.get("email"):  # bases de demo anteriores a RF-08
                 u.email = datos["email"]
                 u.save(update_fields=["email"])
-            # El superusuario nunca conserva la clave pública de la demo, tampoco si viene de una base antigua.
-            if u.is_superuser and (creado or u.check_password(CLAVE_DEMO)):
+            # El superusuario nunca nace con la clave pública de la demo.
+            if u.is_superuser and (creado or (rotar_admin and u.check_password(CLAVE_DEMO))):
                 clave_admin = secrets.token_urlsafe(9)
                 u.set_password(clave_admin)
                 u.save()
@@ -99,40 +131,18 @@ class Command(BaseCommand):
                 u.set_password(CLAVE_DEMO)
                 u.save()
 
-        concesion = None
-        if opciones["sintetica"]:
-            concesion = self._escena_sintetica(empresa)
-        elif opciones["completa"] or opciones["analizar"]:
-            concesion = self._zona_real(empresa)
+        return empresa, clave_admin
 
-        if opciones["analizar"] and concesion:
-            # Primer par de fechas (2022 -> 2023 en la zona real). De 2023 a 2024 la cobertura NETA sube,
-            # porque se revegetan pozas mineras antiguas, aunque haya pérdida nueva: es más claro el primer par.
-            imagenes = list(Imagen.objects.filter(vuelo__concesion=concesion).order_by("vuelo__fecha_vuelo"))
-            analisis = ejecutar_analisis(concesion, imagenes[0], imagenes[1], Usuario.objects.get(username="analista"))
-            self.stdout.write(f"Análisis {analisis.pk}: {analisis.mensaje}")
-        if not concesion:
-            self.stdout.write("Para la demo en vivo: el administrador registra la concesión y el técnico sube "
-                              "los vuelos desde concesiones/demo_sentinel2/, en la carpeta del proyecto.")
-
-        self.stdout.write(self.style.SUCCESS(
-            f"Listo. Usuarios de demostración: analista, tecnico, cliente (contraseña: {CLAVE_DEMO})"
-        ))
-        if clave_admin:
-            self.stdout.write(f"Administrador: admin (contraseña generada: {clave_admin}). Anótala; no se vuelve a mostrar.")
-        else:
-            self.stdout.write("Administrador: admin (ya existía; su contraseña no cambió).")
-
-    def _zona_real(self, empresa):
+    def crear_zona_real(self, empresa, vuelos):
         concesion, creada = Concesion.objects.get_or_create(
             codigo_contrato=CODIGO_REAL,
-            defaults={"concesionaria": empresa, "nombre": "Zona de estudio (imágenes reales Sentinel-2)",
+            defaults={"concesionaria": empresa, "nombre": NOMBRE_REAL,
                       "tipo": Concesion.Tipo.ECOTURISMO, "sector": "Frente minero de La Pampa, Madre de Dios",
                       "limite": LIMITE_REAL},
         )
         if creada:
             tecnico = Usuario.objects.get(username="tecnico")
-            for fecha, nombre in VUELOS_REALES:
+            for fecha, nombre in vuelos:
                 vuelo = Vuelo.objects.create(concesion=concesion, operador=tecnico, fecha_vuelo=fecha,
                                              dron=FUENTE_REAL, altitud_m=None)
                 # El mismo camino que un GeoTIFF subido por el tecnico: limites leidos del archivo y PNG.

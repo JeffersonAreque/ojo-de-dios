@@ -17,8 +17,8 @@ from django.templatetags.static import static
 
 def manifest(request):
     return JsonResponse({
-        "name": "Ojo de Dios · Vigilancia forestal",
-        "short_name": "Ojo de Dios",
+        "name": "Sylvara · Vigilancia forestal",
+        "short_name": "Sylvara",
         "description": "Alertas de pérdida de bosque en tu concesión, con evidencia satelital.",
         "lang": "es-PE",
         "start_url": "/",
@@ -43,7 +43,8 @@ def service_worker(request):
     )]
     # La versión del caché sale de las URLs guardadas, que en producción llevan el hash del
     # contenido: si cambia un archivo, cambia la versión y el celular descarta el caché anterior.
-    version = "odd-" + hashlib.sha256(repr(archivos).encode()).hexdigest()[:12]
+    # El prefijo cambió con el nombre del sistema, para renovar también la página "sin conexión" guardada.
+    version = "sylvara-" + hashlib.sha256(repr(archivos).encode()).hexdigest()[:12]
     codigo = f"""
 const VERSION = "{version}";
 // En desarrollo los nombres no llevan hash: guardar el diseño dejaría JS y CSS viejos.

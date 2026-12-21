@@ -7,8 +7,8 @@ from cuentas.archivos import servir_archivo
 from cuentas.pwa import manifest, service_worker, sin_conexion
 from cuentas.views import inicio, negocio
 
-admin.site.site_header = "Ojo de Dios · Datos del sistema"
-admin.site.site_title = "Ojo de Dios"
+admin.site.site_header = "Sylvara · Datos del sistema"
+admin.site.site_title = "Sylvara"
 admin.site.index_title = "Datos del sistema"
 admin.site.enable_nav_sidebar = False
 # El login del admin tiene el mismo límite de intentos que el del sistema.
