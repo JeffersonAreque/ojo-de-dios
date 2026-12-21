@@ -6,6 +6,8 @@ media/
 staticfiles/
 *.tif
 *.tiff
+# excepcion: recortes reales de Sentinel-2 que usa cargar_demo --completa
+!concesiones/demo_sentinel2/*.tif
 *.sqlite3
 
 .git/

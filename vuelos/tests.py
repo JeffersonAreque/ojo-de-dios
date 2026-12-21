@@ -35,7 +35,7 @@ def geotiff(oeste, norte, paso=0.0001, ancho=300, alto=300):
 class RegistroVueloTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        call_command("cargar_demo", stdout=StringIO())
+        call_command("cargar_demo", "--sintetica", stdout=StringIO())
 
     @classmethod
     def tearDownClass(cls):

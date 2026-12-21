@@ -14,6 +14,8 @@ Thumbs.db
 # imagenes de trabajo (se suben por la app, no al repositorio)
 *.tif
 *.tiff
+# excepcion: recortes reales de Sentinel-2 de la demo (licencia Copernicus, ver su LEEME.md)
+!concesiones/demo_sentinel2/*.tif
 
 # clave secreta generada para desarrollo (config/settings.py)
 .clave-desarrollo

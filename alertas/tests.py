@@ -21,7 +21,7 @@ class FlujoAlertasTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        call_command("cargar_demo", "--analizar", stdout=StringIO())
+        call_command("cargar_demo", "--sintetica", "--analizar", stdout=StringIO())
 
     @classmethod
     def tearDownClass(cls):
@@ -39,7 +39,7 @@ class FlujoAlertasTests(TestCase):
         cliente = Usuario.objects.get(username="cliente")
         cliente.email = ""
         cliente.save()
-        call_command("cargar_demo", stdout=StringIO())  # una base de demo anterior a RF-08 se completa
+        call_command("cargar_demo", "--sintetica", stdout=StringIO())  # una base de demo anterior a RF-08 se completa
         self.assertTrue(Usuario.objects.get(username="cliente").email.endswith(".example"))
 
     def test_concesionario_no_ve_alertas_sin_confirmar(self):
@@ -232,7 +232,7 @@ class HistorialDeRevisionTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        call_command("cargar_demo", "--analizar", stdout=StringIO())
+        call_command("cargar_demo", "--sintetica", "--analizar", stdout=StringIO())
 
     def setUp(self):
         self.analista = Usuario.objects.get(username="analista")
@@ -313,7 +313,7 @@ class RetoquesDeInterfazTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        call_command("cargar_demo", "--analizar", stdout=StringIO())
+        call_command("cargar_demo", "--sintetica", "--analizar", stdout=StringIO())
 
     def entrar(self, usuario):
         self.client.force_login(Usuario.objects.get(username=usuario))
@@ -379,7 +379,7 @@ class AvisosAlConcesionarioTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        call_command("cargar_demo", "--analizar", stdout=StringIO())
+        call_command("cargar_demo", "--sintetica", "--analizar", stdout=StringIO())
         cls.cliente = Usuario.objects.get(username="cliente")
         cls.cliente.email = "carla@ejemplo.test"
         cls.cliente.save()
