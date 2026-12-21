@@ -1,86 +1,118 @@
 # Guía de la exposición
 
-Esta guía es para la persona que hace la **demo en vivo**. Dura unos 8 minutos, sin contar las preguntas.
+Esta guía es para la persona que hace la **demo en vivo** con los **4 actores**: administrador, técnico, analista y concesionario. Todas las imágenes son **reales**.
 
-- **Video del flujo completo:** [`docs/img/demo/demo-flujo.mp4`](img/demo/demo-flujo.mp4), de 53 s. Sirve como respaldo si falla algo en vivo.
+- **Video de respaldo, con el flujo completo:** [`docs/img/demo/demo-flujo.mp4`](img/demo/demo-flujo.mp4) (80 s).
 - **Capturas de cada paso:** `docs/img/demo/`.
 
-## a) Preparación (la noche anterior y 15 minutos antes)
+## Cómo decirlo con honestidad
 
-### 1. Levantar el sistema con Docker
+> «Usamos **imágenes satelitales reales que simulan los vuelos del dron**: tres tomas de Sentinel-2, de la Agencia Espacial Europea (programa Copernicus), en color verdadero y de agosto de 2022, 2023 y 2024. Muestran el frente minero de La Pampa, en Madre de Dios. La concesión y su titular, "Bosques de Ejemplo S.A.C.", son **ficticios**. La pérdida de bosque, en cambio, es real.»
 
-Abre PowerShell en la carpeta del proyecto, con Docker Desktop encendido:
+- **Resolución:** el satélite toma 10 m por píxel; un dron, unos centímetros. El detector trabaja en metros, así que el mismo código sirve para las dos fuentes.
+- **Atribución, en pantalla y en el informe:** «Contiene datos Copernicus Sentinel modificados». El detalle está en `concesiones/demo_sentinel2/LEEME.md`.
+
+## a) Preparación
+
+### 1. Levantar el sistema con Docker (base limpia)
+
+Abre PowerShell en la carpeta del proyecto, con Docker Desktop encendido. **Usa siempre la misma `DB_PASSWORD`**: la base se crea con la primera que uses.
 
 ```powershell
 $env:SECRET_KEY = py -c "import secrets; print(secrets.token_urlsafe(50))"
-$env:DB_PASSWORD = "elige-una-clave"
-docker compose down -v                # SOLO si quieres empezar de cero: borra la base de ESTE proyecto
+$env:DB_PASSWORD = "tu-clave-de-siempre"
 docker compose up --build -d
 docker compose ps                     # espera a que "web" diga (healthy)
 docker compose run --rm -e DEBUG=1 web python manage.py cargar_demo
 ```
 
-- **Sin `--analizar`:** en la demo, el técnico ejecuta el análisis en vivo.
-- **Contraseña del `admin`:** anótala, porque `cargar_demo` la muestra una sola vez.
-- **Los demás usuarios** usan la contraseña `demo1234`.
+`cargar_demo`, **sin opciones**, crea solo los 4 usuarios y la empresa ficticia. La concesión y los vuelos **se crean en vivo**.
+- **Contraseña del `admin`:** anótala, porque se muestra una sola vez.
+- **Los demás usuarios** usan `demo1234`.
 
-Deja una **segunda terminal** abierta con los registros del servidor. Ahí se ve el **correo** al concesionario (RF-08):
+**Para empezar de cero otra vez:**
 
 ```powershell
-docker compose logs -f web
+docker compose down
+docker volume rm ojo-de-dios_datos ojo-de-dios_media
 ```
 
-### 2. Tres sesiones a la vez
+Después repite los pasos de arriba. Esto borra solo los datos de **este** proyecto.
 
-Las sesiones se guardan en cookies **por perfil de navegador**. Todas las ventanas de incógnito de Chrome comparten una sola sesión, así que usa **tres perfiles distintos**:
+**Plan B,** si no hay tiempo de hacerlo en vivo: `cargar_demo --completa` deja la concesión y los 3 vuelos ya creados. `cargar_demo --analizar` deja además el análisis hecho.
+
+Deja una **segunda terminal** abierta con `docker compose logs -f web`. Ahí aparece el **correo** al concesionario cuando el analista confirma.
+
+### 2. Cuatro sesiones a la vez
+
+Las sesiones se guardan **por perfil de navegador**: todas las ventanas de incógnito de Chrome comparten una sola. Usa cuatro perfiles distintos:
 
 | Ventana | Navegador | Usuario |
 |---|---|---|
-| 1 | Chrome normal | `tecnico` |
-| 2 | Chrome en incógnito | `analista` |
-| 3 | Edge, o Firefox | `cliente` |
+| 1 | Chrome normal | `admin` |
+| 2 | Chrome en incógnito | `tecnico` |
+| 3 | Edge normal | `analista` |
+| 4 | Edge InPrivate (o Firefox) | `cliente` |
 
-Entra con cada uno en http://localhost:8000 **antes** de empezar. Ordena las ventanas una al lado de otra, o cámbialas con Alt+Tab.
+Entra con cada uno en http://localhost:8000 **antes** de empezar.
 
-### 3. Lista de control, 15 minutos antes
+### 3. Archivos que va a subir el técnico
+
+Están en `concesiones/demo_sentinel2/`, dentro de la carpeta del proyecto:
+- `sentinel2_2022-08-24.tif`
+- `sentinel2_2023-08-29.tif`
+- `sentinel2_2024-08-13.tif`, opcional, para mostrar que la minería siguió avanzando.
+
+Son GeoTIFF: el sistema lee solo los límites geográficos.
+
+### 4. Lista de control, 15 minutos antes
 
 - [ ] `docker compose ps`: `web` y `db` aparecen como *healthy*.
-- [ ] El cliente ve «Las alertas aparecerán aquí después del primer análisis» y 0 alertas confirmadas.
+- [ ] Las 4 sesiones están abiertas. El cliente ve 0 alertas y «Las alertas aparecerán aquí después del primer análisis».
 - [ ] La terminal de los registros está visible.
-- [ ] El video de respaldo está abierto en otra pestaña.
-- [ ] Hay internet para el fondo satelital del mapa. **Sin internet todo funciona igual**: solo falta el fondo, porque las imágenes de los vuelos se sirven desde el propio sistema.
+- [ ] El video de respaldo está abierto.
+- [ ] Hay internet para el fondo satelital del mapa. Sin internet todo funciona igual: solo falta el fondo, porque las imágenes de los vuelos se sirven desde el propio sistema.
 
-**Cifras que van a salir**, deterministas porque la escena es siempre la misma:
+### Cifras que van a salir
+
+Son aproximadas, porque el polígono se dibuja a mano. Se midieron con el mismo polígono del video:
 
 | Cifra | Valor |
 |---|---|
-| Zonas detectadas | 3 |
-| Pérdida detectada | 18,9 ha |
-| Cobertura vegetal | de 95,4 % a 93,8 % |
-| Alerta 1 | pérdida extensa de 13,55 ha, gravedad alta |
-| Alerta 2 | pérdida extensa de 2,84 ha |
-| Alerta 3 | posible trocha de 2,54 ha |
+| Área de la concesión | ~623 ha |
+| Análisis 2022 → 2023 | **32 zonas**, **66,6 ha** de pérdida (concesión + 500 m de perímetro) |
+| Cobertura vegetal | de **79,4 %** a **73,2 %** |
+| Alerta más grande (17,2 ha) | En 2022 **ya era una poza minera** con agua verde, y el índice de verdor la confundió con vegetación. **Se descarta.** |
+| Siguiente alerta (9,3 ha) | **Bosque en 2022 → arena minera en 2023.** **Se confirma.** |
 
-## b) Guion de la demo
+## b) Guion con los 4 actores
 
-| # | Ventana | Acción | Qué decir | Captura |
+| # | Actor | Acción | Qué decir | Captura |
 |---|---|---|---|---|
-| 1 | — | Pantalla de login | «Plataforma B2B con tres roles: técnico, analista y concesionario. Cada empresa ve solo lo suyo.» | `01-login.png` |
-| 2 | técnico | *Análisis* → *Nuevo* → elegir la concesión | «El técnico ya subió los dos vuelos georreferenciados: agosto y octubre. Comparamos las dos fechas.» | `02-tecnico-nuevo-analisis.png` |
-| 3 | técnico | *Ejecutar análisis* → resultado | «Índice de verdor, pérdida de vegetación y morfología medida en metros: **3 zonas, 18,9 ha**. Todo queda **pendiente de revisión**: el sistema no acusa solo.» Arrastrar el deslizador antes/después. | `03-tecnico-resultado.png` |
-| 4 | cliente | Recargar el mapa | «El concesionario **todavía no ve nada**: dice "Todavía está en revisión".» | `04-cliente-aun-no-ve.png` |
-| 5 | analista | *Alertas* (contador 3) → abrir la de 13,55 ha | «El analista compara "Ver antes / Ver después" sobre el mapa.» | `05-analista-pendientes.png`, `06-analista-evidencia.png` |
-| 6 | analista | Escribir un comentario → **Confirmar alerta** | «Confirmada. Queda en el historial con autor, fecha y motivo, y se le **avisa** al concesionario.» Mostrar en la terminal el **correo** que se imprimió. | `07-analista-confirma.png` |
-| 7 | analista | En la siguiente (2,84 ha), comentario «Sombra de nube» → **Descartar** | «Si es sombra o nube, se descarta: el cliente nunca la verá.» | `08-analista-descarta.png` |
-| 8 | cliente | Recargar | Franja amarilla «Tiene 1 alerta nueva…» y contador en *Avisos*. «Aviso dentro del sistema y por correo, sin servicios pagos.» | `09-cliente-aviso.png` |
-| 9 | cliente | *Avisos* → abrir la alerta | «Ubicación exacta, área, fecha y quién la validó. El aviso queda leído.» | `10-cliente-bandeja.png`, `11-cliente-alerta.png` |
-| 10 | cliente | *Alertas* → **Exportar a Excel** | «Historial exportable como sustento ante ARFFS o SERFOR.» Abrir el `.xlsx`. | `12-cliente-excel.png` |
-| 11 | cliente | *Concesiones* → la concesión → **Descargar PDF** → *Resumen ejecutivo* | «Reporte con la fuente y la resolución reales de las imágenes.» Abrir el PDF. | `13-cliente-pdf.png` |
-| 12 | (opcional) cliente | Escribir en la URL `/alertas/3/` (la trocha, aún pendiente) | «Una alerta sin confirmar da **404**: ni siquiera se revela que existe.» | — |
+| 1 | — | Pantalla de login | «Plataforma B2B con 4 actores. Cada empresa ve solo lo suyo.» | `01-login.jpg` |
+| 2 | admin | *Concesiones* → *Nueva concesión*: elegir «Bosques de Ejemplo S.A.C. (empresa ficticia)», nombre «Zona de estudio (imágenes reales Sentinel-2)» y código | «El administrador registra la concesión del cliente.» | `02-admin-nueva-concesion.jpg` |
+| 3 | admin | Acercar el mapa al sur del centro, sobre las manchas claras de la minería. Herramienta **polígono**: 5 clics alrededor del borde norte del frente minero y clic en el primer punto | «Se dibuja el límite y **el área se calcula sola**: unas 620 ha.» | `03-admin-poligono.jpg` |
+| 4 | admin | **Guardar concesión** | — | `04-admin-concesion-creada.jpg` |
+| 5 | técnico | *Vuelos* → *Nuevo vuelo*: concesión, fecha 24/08/2022, fuente «Imagen satelital», archivo `sentinel2_2022-08-24.tif` | «Cada vuelo trae su imagen georreferenciada. **Los límites se leen solos del GeoTIFF.**» | `05`–`06` |
+| 6 | técnico | Igual con el 29/08/2023 | — | `07-tecnico-vuelo-2023.jpg` |
+| 7 | técnico | *Análisis* → *Nuevo* → la concesión → **Ejecutar análisis**. El formulario propone las dos fechas | «Índice de verdor, pérdida y zonas: **32 zonas y 66,6 ha**. Todo queda **pendiente**: el sistema no acusa solo.» Arrastrar el deslizador 2022/2023. | `08`–`09` |
+| 8 | cliente | Recargar | «El concesionario **todavía no ve nada**.» | `10-cliente-aun-no-ve.jpg` |
+| 9 | analista | *Alertas* → abrir la más grande → **Ver antes** | «En 2022 esto ya era una **poza minera**: el índice de verdor confundió el agua verde con vegetación. Para eso está la revisión humana.» | `11`–`12` |
+| 10 | analista | Comentario → **Descartar** | «Descartada: el cliente nunca la verá. Queda en el historial con su motivo.» | `13-analista-descarta.jpg` |
+| 11 | analista | En la siguiente: **Ver antes** / **Ver después** | «Aquí sí: bosque en 2022, arena minera en 2023.» | `14`–`15` |
+| 12 | analista | Comentario → **Confirmar alerta** | «Confirmada: se avisa al concesionario en el sistema y por correo.» Mostrar el correo en la terminal. | `16-analista-confirma.jpg` |
+| 13 | cliente | Recargar | Franja «Tiene 1 alerta nueva…», contador en *Avisos* y la alerta en el mapa. | `17-cliente-aviso.jpg` |
+| 14 | cliente | *Avisos* → abrir la alerta | «Ubicación, área (9,3 ha), fechas y quién la validó.» | `18`–`19` |
+| 15 | cliente | *Alertas* → **Exportar a Excel** | «Historial exportable como evidencia.» | `20-cliente-excel.jpg` |
+| 16 | cliente | *Concesiones* → la concesión → **Descargar PDF** → *Resumen ejecutivo* | «Informe con la fuente y la resolución reales.» | `21-cliente-pdf.jpg` |
+| 17 | (opcional) técnico | Subir el vuelo de 2024 y analizar 2023 → 2024 | «La minería siguió avanzando.» Si preguntan por qué la cobertura neta sube: «se revegetan pozas antiguas: la cobertura neta no es lo mismo que la pérdida». | — |
 
 **Si algo falla en vivo:**
-- **El análisis no responde:** muestra el video de respaldo.
-- **Te equivocas de decisión:** el analista puede **corregir** con un motivo. Queda en el historial, y eso también es una buena demostración.
+- **No sale el dibujo del polígono:** usa la herramienta **rectángulo**.
+- **Algo no responde:** pasa al plan B (`cargar_demo --analizar`) o al video de respaldo.
+- **Te equivocas de decisión:** el analista puede **corregir** con un motivo, y eso también queda en el historial.
+
+**¿Por qué el administrador crea la concesión en el sistema y no en `/admin/`?** No hace falta `/admin/`: el administrador es superusuario y tiene la pantalla *Nueva concesión*, con el mapa y el dibujo del polígono. Es la misma pantalla que usa el analista. `/admin/` queda solo para tareas de mantenimiento.
 
 ## c) Mejoras desde el expediente, con cifras
 
@@ -88,7 +120,7 @@ El punto de partida es el código del expediente (commit `018a068`), auditado en
 
 | Aspecto | Expediente | Hoy | Evidencia |
 |---|---|---|---|
-| Pruebas automáticas | 22 | **126** | `python manage.py test` |
+| Pruebas automáticas | 22 | **131** | `python manage.py test` |
 | Cobertura de líneas | 90 %, sin mínimo exigido | **94 %**; la CI exige 90 % | `pyproject.toml`, CI |
 | Aislamiento entre clientes | Funcionaba, pero los mutantes sobrevivían | Protegido por pruebas con 2 empresas; los mutantes mueren | `AislamientoEntreClientesTests` |
 | Imágenes sin iniciar sesión (C1) | 200 sin cookie | Vista con permisos y UUID: ajeno 404, sin sesión 302 | `cuentas/tests.py` |
@@ -105,6 +137,7 @@ El punto de partida es el código del expediente (commit `018a068`), auditado en
 | Revisión del analista | Sin rastro, sin bloqueo | Historial inmutable, `select_for_update` y correcciones con motivo | `HistorialDeRevisionTests` |
 | Notificación al concesionario (RF-08) | La interfaz la prometía y no existía | Aviso en el sistema y correo, aislado por usuario | `AvisosAlConcesionarioTests` |
 | Despliegue | Solo `runserver` | Docker, gunicorn, usuario sin privilegios, *healthchecks* y CI | `Dockerfile`, `docker-compose.yml` |
+| Demo | Escena sintética | **Imágenes reales de Sentinel-2** (2022–2024) y 4 actores | `concesiones/demo_sentinel2/` |
 | Calidad continua | Nada | CI (pruebas, ruff, pip-audit, imagen) y SonarCloud en cada PR | `.github/workflows/ci.yml` |
 
 **Lo que sigue pendiente, y conviene decirlo antes de que lo pregunten:**
@@ -168,6 +201,12 @@ Hoy no entrenamos, así que no hay fuga entre entrenamiento y prueba. Los escena
 
 **10. ¿Qué pasa si las dos imágenes no están alineadas?**
 Con una desalineación de 2 px o más aparecen **zonas falsas pequeñas** en los bordes: 1 zona de 0,46 ha en el escenario medido. No hay corregistro automático. Es una limitación documentada y es lo siguiente por hacer, con correlación de fase de OpenCV. Mientras tanto, el analista humano filtra esas zonas antes de que el cliente las vea.
+
+**Pregunta extra (es muy probable): ¿por qué el detector marcó como pérdida una poza minera?**
+Porque el índice de verdor (ExG) mide lo verde del color, y en 2022 el agua de esa poza era verde por las algas y los sedimentos. Para el índice, eso era «vegetación»; cuando la poza se rellenó con arena, apareció como «pérdida». Es una limitación conocida de trabajar solo con RGB. Así se maneja:
+- **Hoy:** el analista la descarta con un motivo, y el cliente nunca la ve. Por eso ninguna alerta llega sin revisión humana.
+- **Con NDVI** (infrarrojo cercano), el agua queda negativa y se distingue de la vegetación. Los drones RGB no lo tienen.
+- **En la fase 2,** esos descartes son justamente los **negativos difíciles** con los que se entrena el modelo.
 
 ### Calidad de software (ISO/IEC 25010), seguridad y Linux
 

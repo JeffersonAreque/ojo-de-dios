@@ -113,7 +113,7 @@ class Command(BaseCommand):
             self.stdout.write(f"Análisis {analisis.pk}: {analisis.mensaje}")
         if not concesion:
             self.stdout.write("Para la demo en vivo: el administrador registra la concesión y el técnico sube "
-                              f"los vuelos desde {CARPETA_REAL}")
+                              "los vuelos desde concesiones/demo_sentinel2/, en la carpeta del proyecto.")
 
         self.stdout.write(self.style.SUCCESS(
             f"Listo. Usuarios de demostración: analista, tecnico, cliente (contraseña: {CLAVE_DEMO})"

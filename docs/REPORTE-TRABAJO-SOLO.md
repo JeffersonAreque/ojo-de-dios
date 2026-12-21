@@ -122,3 +122,15 @@ Solo procesos e imágenes que creé yo:
 - **Revisión automática de seguridad del commit de #16:** no se completó porque la API respondió HTTP 429. El cambio es solo de formato de texto en el correo. El detalle está en `C:\Users\Usuario\.claude\security\log.txt`.
 
 **Verificación final en Docker (21:15).** Se levantó un proyecto aparte (`docker compose -p odd-expo`) y se recorrió con Playwright el flujo completo de la guía: técnico, cliente, analista y cliente. Todo funcionó, y el correo apareció en `docker compose logs web`. Después se borró con `down -v --rmi local`, lo que también eliminó la imagen `ojo-de-dios` de la etapa 2a: `docker compose up --build` la vuelve a construir.
+
+## 7. Demo con imágenes reales y 4 actores (21/12/2026)
+
+| Punto | PR | Resultado |
+|---|---|---|
+| 1–2. Imágenes reales y `cargar_demo` | [#18](https://github.com/JeffersonAreque/ojo-de-dios/pull/18) | 3 recortes de Sentinel-2 L2A (agosto de 2022, 2023 y 2024) del frente minero de La Pampa, con atribución a Copernicus. Empresa ficticia. La escena sintética queda solo para las pruebas (`--sintetica`) |
+| 3, 5 y 6. Guion de 4 actores, video y guía | este PR | Recorrido completo con Playwright contra Docker: 21 pasos, sin errores 5xx ni de JavaScript; video de 80 s |
+| 4. Limpieza | — | Solo se borraron los volúmenes `ojo-de-dios_datos` y `ojo-de-dios_media`. La pila se reconstruyó con la misma `DB_PASSWORD` y `SECRET_KEY` con que estaba corriendo, tomadas del contenedor sin mostrarlas |
+
+- **No hay carpeta `demo_real/`,** así que no hubo un segundo caso con imágenes propias.
+- **Hallazgo honesto del recorrido:** la alerta más grande (17,2 ha) era una poza minera que ya existía en 2022. El agua verde engaña al índice ExG. En el guion, el analista la **descarta**, y eso sirve para explicar por qué hace falta la revisión humana.
+- **2023 → 2024:** la cobertura **neta** sube porque se revegetan pozas antiguas. Por eso la demo analiza 2022 → 2023.
