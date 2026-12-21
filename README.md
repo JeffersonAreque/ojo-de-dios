@@ -108,7 +108,13 @@ El MVP corre como una sola aplicación, pero respeta los tres servicios que prop
 | `cliente` | Concesionario | `demo1234` |
 | `admin` | Administrador (incluye `/admin`) | Se genera al azar y `cargar_demo` la muestra una sola vez |
 
-`cargar_demo` crea una concesión con dos vuelos (agosto y octubre). Con `python manage.py cargar_demo --analizar` además ejecuta el análisis. Solo funciona con `DEBUG=1`: en un servidor real se niega a crear usuarios con clave conocida.
+`cargar_demo` crea los 4 usuarios ficticios y la empresa ficticia «Bosques de Ejemplo S.A.C.». No crea la concesión: en la demo la registra el administrador y el técnico sube los vuelos desde `concesiones/demo_sentinel2/`. Son **imágenes reales de Sentinel-2** que simulan los vuelos del dron: agosto de 2022, 2023 y 2024, sobre el frente minero de La Pampa. Contienen datos Copernicus Sentinel modificados.
+
+- `cargar_demo --completa` crea también la «Zona de estudio (imágenes reales Sentinel-2)» con sus 3 vuelos.
+- `cargar_demo --analizar` además analiza 2022 → 2023.
+- `cargar_demo --sintetica` carga la escena sintética que usan las pruebas.
+
+Solo funciona con `DEBUG=1`: en un servidor real se niega a crear usuarios con clave conocida.
 
 **Abrirlo desde el celular (opcional).** Para instalar la app hace falta HTTPS. Se puede usar un túnel temporal de Cloudflare (`cloudflared tunnel --url http://localhost:8000`) agregando `TUNEL_CLOUDFLARE=1` al `.env`. Ten en cuenta que esto publica en internet tu servidor de desarrollo mientras el túnel esté abierto.
 
@@ -138,7 +144,7 @@ docker compose up --build -d
 docker compose ps          # "web" debe decir (healthy); tarda menos de un minuto
 
 # 3. Cargar los datos de demostración y el análisis de ejemplo
-docker compose run --rm -e DEBUG=1 web python manage.py cargar_demo --analizar
+docker compose run --rm -e DEBUG=1 web python manage.py cargar_demo --analizar   # para la demo en vivo: sin opciones
 #    Anota la contraseña del "admin" que imprime: no se vuelve a mostrar.
 ```
 

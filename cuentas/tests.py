@@ -87,7 +87,7 @@ def urls_de_archivos(concesion):
 class AislamientoEntreClientesTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        call_command("cargar_demo", stdout=StringIO())
+        call_command("cargar_demo", "--sintetica", stdout=StringIO())
         cls.propia = crear_cliente_completo("20111111111", "Cliente A", "cliente_a", Concesion.objects.get().limite,
                                             "A-001")
         cls.ajena = crear_cliente_completo("20222222222", "Cliente B", "cliente_b", LIMITE_B, "B-001")
@@ -204,7 +204,7 @@ class EntradasMalformadasTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        call_command("cargar_demo", stdout=StringIO())
+        call_command("cargar_demo", "--sintetica", stdout=StringIO())
 
     def setUp(self):
         self.client.force_login(Usuario.objects.get(username="tecnico"))
@@ -220,13 +220,13 @@ class DemoSoloEnDesarrolloTests(TestCase):
     @override_settings(DEMO_HABILITADA=False)
     def test_cargar_demo_se_niega_fuera_de_desarrollo(self):
         with self.assertRaises(CommandError):
-            call_command("cargar_demo", stdout=StringIO())
+            call_command("cargar_demo", "--sintetica", stdout=StringIO())
         self.assertFalse(Usuario.objects.exists())
 
     @override_settings(DEMO_HABILITADA=True)
     def test_el_administrador_de_demo_no_tiene_una_clave_conocida(self):
         salida = StringIO()
-        call_command("cargar_demo", stdout=salida)
+        call_command("cargar_demo", "--sintetica", stdout=salida)
         admin = Usuario.objects.get(username="admin")
         self.assertFalse(admin.check_password("demo1234"))
         linea_admin = next(linea for linea in salida.getvalue().splitlines() if "admin (" in linea)
@@ -236,7 +236,7 @@ class DemoSoloEnDesarrolloTests(TestCase):
     def test_un_administrador_antiguo_con_la_clave_de_demo_recibe_una_nueva(self):
         # Bases creadas antes de este cambio: el admin tenia la clave publica "demo1234".
         Usuario.objects.create_superuser("admin", "", "demo1234")
-        call_command("cargar_demo", stdout=StringIO())
+        call_command("cargar_demo", "--sintetica", stdout=StringIO())
         self.assertFalse(Usuario.objects.get(username="admin").check_password("demo1234"))
 
 

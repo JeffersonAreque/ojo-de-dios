@@ -106,8 +106,10 @@ class Command(BaseCommand):
             concesion = self._zona_real(empresa)
 
         if opciones["analizar"] and concesion:
+            # Primer par de fechas (2022 -> 2023 en la zona real). De 2023 a 2024 la cobertura NETA sube,
+            # porque se revegetan pozas mineras antiguas, aunque haya pérdida nueva: es más claro el primer par.
             imagenes = list(Imagen.objects.filter(vuelo__concesion=concesion).order_by("vuelo__fecha_vuelo"))
-            analisis = ejecutar_analisis(concesion, imagenes[-2], imagenes[-1], Usuario.objects.get(username="analista"))
+            analisis = ejecutar_analisis(concesion, imagenes[0], imagenes[1], Usuario.objects.get(username="analista"))
             self.stdout.write(f"Análisis {analisis.pk}: {analisis.mensaje}")
         if not concesion:
             self.stdout.write("Para la demo en vivo: el administrador registra la concesión y el técnico sube "

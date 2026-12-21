@@ -1,5 +1,7 @@
 # Guion de la demo (examen parcial, aprox. 8 min)
 
+> **Guion antiguo, con la escena sintética.** El vigente es `docs/GUIA-EXPOSICION.md`.
+
 **Antes de exponer:** ejecuta `python manage.py cargar_demo` sobre una base limpia y deja abiertas tres ventanas del navegador, una por usuario, en modo incógnito para que no se mezclen las sesiones.
 
 | # | Quién | Acción | Qué decir |
